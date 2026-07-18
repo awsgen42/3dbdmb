@@ -903,29 +903,39 @@ const AudioSys=(()=>{
   function ensure(){
     if(ctx) return;
     try{
+      // fast path only — must return quickly so the unlock tap paints without an INP stall
       ctx=new (window.AudioContext||window.webkitAudioContext)();
       master=ctx.createGain(); master.gain.value=0.0; master.connect(ctx.destination);
-      const conv=ctx.createConvolver(); const len=ctx.sampleRate*2.2; const imp=ctx.createBuffer(2,len,ctx.sampleRate);
-      for(let ch=0;ch<2;ch++){const d=imp.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.5);}
-      conv.buffer=imp; const wet=ctx.createGain(); wet.gain.value=0.5; conv.connect(wet); wet.connect(master);
-      AudioSys._conv=conv;
-      const bufLen=ctx.sampleRate*3; const nb=ctx.createBuffer(1,bufLen,ctx.sampleRate); const nd=nb.getChannelData(0);
-      for(let i=0;i<bufLen;i++) nd[i]=Math.random()*2-1;
-      const noise=ctx.createBufferSource(); noise.buffer=nb; noise.loop=true;
-      const nf=ctx.createBiquadFilter(); nf.type='lowpass'; nf.frequency.value=420;
-      const ng=ctx.createGain(); ng.gain.value=0.11;
-      const lfo=ctx.createOscillator(); lfo.frequency.value=0.08; const lg=ctx.createGain(); lg.gain.value=0.05;
-      lfo.connect(lg); lg.connect(ng.gain); lfo.start();
-      noise.connect(nf); nf.connect(ng); ng.connect(master); noise.start();
+      // heavy buffer generation (reverb impulse + noise bed) is deferred off the gesture's paint path
+      const build=()=>{
+        if(!ctx||AudioSys._conv) return;
+        try{
+          const conv=ctx.createConvolver(); const len=(ctx.sampleRate*1.4)|0; const imp=ctx.createBuffer(2,len,ctx.sampleRate);
+          for(let ch=0;ch<2;ch++){const d=imp.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.5);}
+          conv.buffer=imp; const wet=ctx.createGain(); wet.gain.value=0.5; conv.connect(wet); wet.connect(master);
+          const bufLen=(ctx.sampleRate*2)|0; const nb=ctx.createBuffer(1,bufLen,ctx.sampleRate); const nd=nb.getChannelData(0);
+          for(let i=0;i<bufLen;i++) nd[i]=Math.random()*2-1;
+          const noise=ctx.createBufferSource(); noise.buffer=nb; noise.loop=true;
+          const nf=ctx.createBiquadFilter(); nf.type='lowpass'; nf.frequency.value=420;
+          const ng=ctx.createGain(); ng.gain.value=0.11;
+          const lfo=ctx.createOscillator(); lfo.frequency.value=0.08; const lg=ctx.createGain(); lg.gain.value=0.05;
+          lfo.connect(lg); lg.connect(ng.gain); lfo.start();
+          noise.connect(nf); nf.connect(ng); ng.connect(master); noise.start();
+          AudioSys._conv=conv;   // set last — routers fall back to master until ready
+        }catch(e){ showErr('audio build: '+e.message); }
+      };
+      if('requestIdleCallback' in window) requestIdleCallback(build,{timeout:500});
+      setTimeout(build,350);   // deterministic fallback — build() is idempotent, runs after the tap has painted
     }catch(e){ showErr('audio init: '+e.message); }
   }
+  function route(node){ if(AudioSys._conv) node.connect(AudioSys._conv); node.connect(master); }
   const scale=[0,2,3,5,7,10,12];
   function loop(){
     if(!ctx) return;
     const base=110, n=scale[(Math.random()*scale.length)|0]+(Math.random()<0.4?12:0), freq=base*Math.pow(2,n/12);
     const o=ctx.createOscillator(); o.type='sine'; o.frequency.value=freq;
     const o2=ctx.createOscillator(); o2.type='triangle'; o2.frequency.value=freq*2.01;
-    const g=ctx.createGain(); g.gain.value=0; o.connect(g); o2.connect(g); g.connect(AudioSys._conv); g.connect(master);
+    const g=ctx.createGain(); g.gain.value=0; o.connect(g); o2.connect(g); route(g);
     const now=ctx.currentTime, dur=rand(3,6);
     g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.09,now+1.2); g.gain.linearRampToValueAtTime(0,now+dur);
     o.start(now); o2.start(now); o.stop(now+dur); o2.stop(now+dur);
@@ -939,14 +949,14 @@ const AudioSys=(()=>{
   function tone(freq,dur,peak,type){
     if(!ctx||!started) return;
     const o=ctx.createOscillator(); o.type=type||'sine'; o.frequency.value=freq;
-    const g=ctx.createGain(); g.gain.value=0; o.connect(g); g.connect(AudioSys._conv); g.connect(master);
+    const g=ctx.createGain(); g.gain.value=0; o.connect(g); route(g);
     const now=ctx.currentTime; g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(peak||0.14,now+0.02);
     g.gain.exponentialRampToValueAtTime(0.001,now+(dur||1.3)); o.start(now); o.stop(now+(dur||1.3)+0.1);
   }
   function chime(section){ const f=NOTES[(section==null?0:section)%NOTES.length]; tone(f,1.3,0.13,'sine'); tone(f*2,0.9,0.05,'sine'); }
   function whaleSong(){
     if(!ctx||!started) return;
-    const o=ctx.createOscillator(); o.type='sine'; const g=ctx.createGain(); g.gain.value=0; o.connect(g); g.connect(AudioSys._conv); g.connect(master);
+    const o=ctx.createOscillator(); o.type='sine'; const g=ctx.createGain(); g.gain.value=0; o.connect(g); route(g);
     const now=ctx.currentTime, f0=rand(70,110);
     o.frequency.setValueAtTime(f0,now); o.frequency.linearRampToValueAtTime(f0*2.2,now+0.9); o.frequency.linearRampToValueAtTime(f0*1.3,now+2.2);
     g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.22,now+0.5); g.gain.linearRampToValueAtTime(0,now+2.6); o.start(now); o.stop(now+2.7);
