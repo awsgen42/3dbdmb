@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#042f3c" />
+<title>Mubarra — An Ocean Made of Light</title>
+<style>
+  :root{
+    --deep:#042f3c; --deep2:#021a22; --aqua:#00d9ff; --turq:#40e0d0; --foam:#7fffd4;
+    --ink:#e8ffff; --glass:rgba(0,217,255,.08); --glass-brd:rgba(127,255,212,.35);
+    --serif:'Cormorant Garamond', Georgia, serif;
+    --sans:'Jost', 'Segoe UI', system-ui, sans-serif;
+    --sp1:8px; --sp2:16px; --sp3:24px; --sp4:40px;
+    --glow:0 0 24px rgba(0,217,255,.45), 0 0 60px rgba(64,224,208,.2);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{width:100%;background:#021a22;color:var(--ink);font-family:var(--sans);overflow-x:hidden;}
+  body{overscroll-behavior-y:contain;}
+  canvas{display:block;}
+  #gl{position:fixed;inset:0;width:100%;height:100%;z-index:1;}
+  #trail{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;}
+  /* ---------- Scroll scaffold ---------- */
+  #scroller{position:relative;z-index:2;width:100%;}
+  .section{position:relative;width:100%;height:100vh;display:flex;align-items:center;justify-content:center;
+    padding:0 var(--sp3);pointer-events:none;}
+  .content{max-width:760px;text-align:center;transform:translateZ(0);will-change:transform,opacity;}
+  h1,h2{font-family:var(--serif);font-weight:600;line-height:1.05;letter-spacing:.01em;
+    text-shadow:0 0 30px rgba(0,217,255,.35);}
+  h1{font-size:clamp(38px,11vw,96px);} h2{font-size:clamp(30px,8vw,64px);}
+  .sub{font-family:var(--sans);font-weight:300;font-size:clamp(15px,4.4vw,22px);letter-spacing:.04em;
+    color:#bff6ff;margin-top:var(--sp3);line-height:1.6;text-shadow:0 0 18px rgba(0,120,150,.5);}
+  .tiny{font-size:clamp(12px,3.4vw,15px);color:#8fd8e6;letter-spacing:.14em;text-transform:uppercase;
+    margin-top:var(--sp2);opacity:.8;}
+  .split .ch{display:inline-block;opacity:0;transform:translateY(40px) rotateX(-40deg);
+    filter:blur(6px);will-change:transform,opacity,filter;}
+  /* ---------- Glass buttons ---------- */
+  .glass-btn{pointer-events:auto;position:relative;display:inline-flex;align-items:center;gap:10px;
+    font-family:var(--sans);font-weight:400;letter-spacing:.12em;text-transform:uppercase;
+    font-size:13px;color:var(--ink);padding:14px 30px;border-radius:44px;cursor:pointer;
+    background:linear-gradient(140deg, rgba(0,217,255,.14), rgba(64,224,208,.05));
+    border:1px solid transparent;
+    background-clip:padding-box;
+    backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 22px rgba(0,217,255,.14), 0 8px 34px rgba(0,20,30,.5);
+    overflow:hidden;transition:transform .18s cubic-bezier(.2,.9,.3,1.3), box-shadow .3s;user-select:none;}
+  .glass-btn::before{content:'';position:absolute;inset:0;border-radius:44px;padding:1px;
+    background:linear-gradient(140deg, var(--foam), rgba(0,217,255,.15), var(--turq));
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.8;}
+  .glass-btn:active{transform:scale(.94);}
+  .ripple{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(127,255,212,.6),transparent 70%);
+    transform:translate(-50%,-50%) scale(0);pointer-events:none;animation:rip .6s ease-out forwards;}
+  @keyframes rip{to{transform:translate(-50%,-50%) scale(1);opacity:0;}}
+  .btn-row{display:flex;gap:var(--sp2);justify-content:center;flex-wrap:wrap;margin-top:var(--sp4);}
+  /* ---------- Preloader ---------- */
+  #preloader{position:fixed;inset:0;z-index:50;background:#021016;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;transition:opacity .6s;}
+  #pl-name{font-family:var(--serif);font-weight:600;font-size:clamp(44px,15vw,140px);letter-spacing:.06em;
+    position:relative;color:rgba(120,200,220,.12);}
+  #pl-name .fill{position:absolute;left:0;top:0;white-space:nowrap;overflow:hidden;width:0%;
+    color:transparent;background:linear-gradient(90deg,var(--foam),var(--aqua),#fff);
+    -webkit-background-clip:text;background-clip:text;
+    filter:drop-shadow(0 0 22px rgba(0,217,255,.7));}
+  #pl-pct{margin-top:var(--sp4);font-size:14px;letter-spacing:.4em;color:#6fd0e0;font-weight:300;}
+  #pl-bar{margin-top:var(--sp2);width:min(260px,60vw);height:1px;background:rgba(127,255,212,.15);position:relative;}
+  #pl-bar i{position:absolute;left:0;top:0;height:100%;width:0%;background:linear-gradient(90deg,var(--turq),var(--aqua));
+    box-shadow:0 0 12px var(--aqua);}
+  .curtain{position:fixed;left:0;width:100%;height:51%;z-index:49;background:#021016;pointer-events:none;}
+  #curtainTop{top:0;} #curtainBot{bottom:0;}
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;z-index:6;inset:0;pointer-events:none;}
+  #dots{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:7;display:flex;flex-direction:column;
+    gap:14px;pointer-events:auto;}
+  .dot{position:relative;width:9px;height:9px;border-radius:50%;background:rgba(127,255,212,.25);
+    border:1px solid rgba(127,255,212,.4);cursor:pointer;transition:transform .3s, background .3s, box-shadow .3s;}
+  .dot.on{background:var(--aqua);box-shadow:0 0 12px var(--aqua);transform:scale(1.4);}
+  .dot .lbl{position:absolute;right:20px;top:50%;transform:translateY(-50%) translateX(6px);white-space:nowrap;
+    font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#bff6ff;opacity:0;transition:opacity .25s, transform .25s;
+    background:rgba(2,26,34,.6);padding:4px 10px;border-radius:20px;backdrop-filter:blur(6px);pointer-events:none;}
+  .dot:hover .lbl, .dot.hold .lbl{opacity:1;transform:translateY(-50%) translateX(0);}
+  #scrollHint{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:7;color:#9fe4f0;
+    font-size:11px;letter-spacing:.24em;text-transform:uppercase;text-align:center;transition:opacity .5s;pointer-events:none;}
+  #scrollHint .mouse{width:22px;height:34px;border:1px solid rgba(127,255,212,.5);border-radius:14px;margin:8px auto 0;position:relative;}
+  #scrollHint .mouse::after{content:'';position:absolute;left:50%;top:7px;width:3px;height:6px;border-radius:2px;background:var(--foam);
+    transform:translateX(-50%);animation:wheel 1.6s infinite;}
+  @keyframes wheel{0%{opacity:0;transform:translate(-50%,0);}40%{opacity:1;}100%{opacity:0;transform:translate(-50%,10px);}}
+  /* ---------- Countdown ---------- */
+  .flip-wrap{display:flex;gap:10px;justify-content:center;margin-top:var(--sp4);flex-wrap:wrap;}
+  .flip-unit{display:flex;flex-direction:column;align-items:center;gap:8px;}
+  .flip{position:relative;min-width:64px;padding:14px 6px;border-radius:14px;font-family:var(--serif);
+    font-size:clamp(30px,9vw,52px);font-weight:600;color:#eaffff;
+    background:linear-gradient(160deg, rgba(0,217,255,.12), rgba(2,26,34,.5));
+    border:1px solid rgba(127,255,212,.28);backdrop-filter:blur(10px);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.15), 0 0 26px rgba(0,120,150,.3);
+    text-shadow:0 0 20px rgba(0,217,255,.5);}
+  .flip::after{content:'';position:absolute;left:6px;right:6px;top:50%;height:1px;background:rgba(0,0,0,.35);}
+  .flip.flash{animation:flip 0.5s;}
+  @keyframes flip{0%{transform:rotateX(0);}50%{transform:rotateX(-18deg);filter:brightness(1.5);}100%{transform:rotateX(0);}}
+  .flip-lbl{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#8fd8e6;}
+  /* ---------- Cards / pearls ---------- */
+  #cardLayer{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;padding:var(--sp3);
+    background:rgba(2,16,22,.55);backdrop-filter:blur(4px);pointer-events:auto;}
+  .card{max-width:440px;width:100%;padding:var(--sp4) var(--sp3);border-radius:22px;text-align:center;
+    background:linear-gradient(160deg, rgba(0,217,255,.13), rgba(2,26,34,.72));
+    border:1px solid rgba(127,255,212,.35);backdrop-filter:blur(20px);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.2), 0 20px 60px rgba(0,10,16,.7), 0 0 50px rgba(0,150,180,.2);
+    transform:scale(.85);opacity:0;transition:transform .5s cubic-bezier(.2,.9,.3,1.2), opacity .5s;}
+  #cardLayer.on .card{transform:scale(1);opacity:1;}
+  .card h3{font-family:var(--serif);font-size:clamp(24px,7vw,38px);color:#eaffff;margin-bottom:var(--sp2);}
+  .card p{font-weight:300;font-size:clamp(15px,4.4vw,18px);line-height:1.7;color:#cdf4ff;}
+  .card .pearl-ico{font-size:34px;margin-bottom:var(--sp2);filter:drop-shadow(0 0 14px var(--aqua));}
+  /* ---------- Wish input ---------- */
+  #wishBox{pointer-events:auto;display:flex;flex-direction:column;gap:var(--sp2);align-items:center;margin-top:var(--sp4);width:100%;}
+  #wishInput{width:min(420px,86vw);padding:14px 20px;border-radius:40px;background:rgba(2,26,34,.5);
+    border:1px solid rgba(127,255,212,.35);color:#eaffff;font-family:var(--sans);font-size:16px;text-align:center;
+    outline:none;backdrop-filter:blur(10px);box-shadow:inset 0 0 20px rgba(0,217,255,.1);}
+  #wishInput::placeholder{color:#7fbccb;}
+  /* ---------- Love letter ---------- */
+  #letter{position:fixed;inset:0;z-index:8;display:none;flex-direction:column;align-items:center;justify-content:center;
+    padding:var(--sp4) var(--sp3);text-align:center;pointer-events:none;}
+  #letter .line{font-family:var(--serif);font-size:clamp(19px,5.4vw,30px);line-height:1.55;color:#eaffff;
+    opacity:0;transform:translateY(24px);filter:blur(6px);margin:6px 0;text-shadow:0 0 26px rgba(0,217,255,.4);will-change:transform,opacity,filter;}
+  #letter .sign{margin-top:var(--sp4);font-family:var(--serif);font-size:clamp(26px,8vw,46px);
+    background:linear-gradient(90deg,var(--foam),var(--aqua));-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 20px rgba(0,217,255,.6));opacity:0;transform:translateY(24px);}
+  /* ---------- toast ---------- */
+  #toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%) translateY(20px);z-index:20;opacity:0;
+    background:rgba(2,26,34,.72);border:1px solid rgba(127,255,212,.4);backdrop-filter:blur(12px);
+    padding:12px 22px;border-radius:40px;font-size:13px;letter-spacing:.06em;color:#eaffff;transition:opacity .4s,transform .4s;pointer-events:none;
+    box-shadow:0 0 30px rgba(0,150,180,.3);max-width:90vw;text-align:center;}
+  #toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+  /* ---------- gyro / audio hint ---------- */
+  #tapStart{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:rgba(2,10,14,.4);backdrop-filter:blur(3px);pointer-events:auto;transition:opacity .5s;}
+  #tapStart .ring{width:76px;height:76px;border-radius:50%;border:1px solid rgba(127,255,212,.5);
+    display:flex;align-items:center;justify-content:center;animation:pulse 2s infinite;box-shadow:0 0 40px rgba(0,217,255,.3);}
+  #tapStart .ring span{font-size:30px;}
+  @keyframes pulse{0%,100%{transform:scale(1);opacity:.8;}50%{transform:scale(1.08);opacity:1;}}
+  #tapStart p{margin-top:var(--sp3);letter-spacing:.2em;font-size:12px;text-transform:uppercase;color:#bff6ff;}
+  .hide{opacity:0!important;pointer-events:none!important;}
+  .noshow{display:none!important;}
+  #err{position:fixed;left:8px;bottom:8px;z-index:99;font-size:10px;color:#ff9a9a;max-width:90vw;pointer-events:none;}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="trail"></canvas>
+
+<!-- PRELOADER -->
+<div id="preloader">
+  <div id="pl-name">MUBARRA<span class="fill">MUBARRA</span></div>
+  <div id="pl-bar"><i></i></div>
+  <div id="pl-pct">0%</div>
+</div>
+<div class="curtain" id="curtainTop"></div>
+<div class="curtain" id="curtainBot"></div>
+
+<!-- tap to begin (audio unlock + gyro) -->
+<div id="tapStart" class="noshow">
+  <div class="ring"><span>🌊</span></div>
+  <p>Tap to dive in</p>
+</div>
+
+<!-- SCROLL SECTIONS -->
+<div id="scroller">
+  <section class="section" data-i="0"><div class="content">
+    <h1 class="split" data-text="Mubarra"></h1>
+    <p class="sub">An ocean of light, gathered just for you.</p>
+    <p class="tiny">scroll to begin the tide</p>
+  </div></section>
+
+  <section class="section" data-i="1"><div class="content">
+    <h2 class="split" data-text="Something Is Coming"></h2>
+    <p class="sub">The ocean is preparing something for you…</p>
+    <div class="flip-wrap" id="flips"></div>
+    <div class="btn-row">
+      <button class="glass-btn" id="skipBtn">Skip the wait ✨</button>
+    </div>
+    <p class="tiny" id="cdNote">until July 30</p>
+  </div></section>
+
+  <section class="section" data-i="2"><div class="content">
+    <h2 class="split" data-text="A Sea Of Stars"></h2>
+    <p class="sub">An entire universe, just for you 💙<br><span style="font-size:.8em;opacity:.75">tap the water to wake the light</span></p>
+  </div></section>
+
+  <section class="section" data-i="3"><div class="content">
+    <h2 class="split" data-text="Whale Depths"></h2>
+    <p class="sub">Even the deepest oceans hold nothing as precious as you.<br><span style="font-size:.8em;opacity:.75">tap the whale — she'll sing for you</span></p>
+  </div></section>
+
+  <section class="section" data-i="4"><div class="content">
+    <h2 class="split" data-text="Bubble Ascent"></h2>
+    <p class="sub">Tap the bubbles — every one is holding a small truth about you.</p>
+  </div></section>
+
+  <section class="section" data-i="5"><div class="content">
+    <h2 class="split" data-text="Jellyfish Garden"></h2>
+    <p class="sub">They're shy, like the first time you smiled at me. Reach for them and watch.</p>
+  </div></section>
+
+  <section class="section" data-i="6"><div class="content">
+    <h2 class="split" data-text="Message Pearls"></h2>
+    <p class="sub">Eight pearls rest on the seabed. Tap each to open what's inside.</p>
+  </div></section>
+
+  <section class="section" data-i="7"><div class="content">
+    <h2 class="split" data-text="Cake Lagoon"></h2>
+    <p class="sub" id="cakeHint">Tap each candle to blow it out…</p>
+    <div class="btn-row" id="cakeBtns"></div>
+  </div></section>
+
+  <section class="section" data-i="8"><div class="content">
+    <h2 class="split" data-text="Wish Lanterns"></h2>
+    <p class="sub">Whisper a wish. I'll carry it up to the sky with you.</p>
+    <div id="wishBox">
+      <input id="wishInput" type="text" maxlength="60" placeholder="Type your wish and press release…" />
+      <button class="glass-btn" id="wishBtn">Release the lantern 🏮</button>
+    </div>
+  </div></section>
+
+  <section class="section" data-i="9"><div class="content">
+    <h2 class="split" data-text="For My Love"></h2>
+    <p class="sub">Hold the heart when it forms… some things are only whispered.</p>
+  </div></section>
+</div>
+
+<!-- HUD -->
+<div id="hud"></div>
+<div id="dots"></div>
+<div id="scrollHint">scroll<div class="mouse"></div></div>
+<div id="toast"></div>
+<div id="cardLayer"><div class="card"><div class="pearl-ico">🦪</div><h3 id="cardTitle"></h3><p id="cardText"></p><div class="btn-row"><button class="glass-btn" id="cardClose">Close</button></div></div></div>
+<div id="letter"></div>
+<div id="err"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<!-- Post-processing (r128 examples — served from unpkg where these paths exist) -->
+<script src="https://unpkg.com/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
+<script>
+"use strict";
+/* =======================================================================
+   MUBARRA — An Ocean Made of Light
+   A scroll-driven, shader-heavy interactive birthday world.
+   Written whole. Aqua Ocean Dream theme.
+   ======================================================================= */
+const showErr = (m)=>{ try{ document.getElementById('err').textContent = String(m).slice(0,180);}catch(e){} };
+window.addEventListener('error', e=>showErr('⚠ '+e.message));
+
+const BIRTHDAY = new Date(new Date().getFullYear(), 6, 30, 0, 0, 0); // July 30 (month is 0-indexed)
+if (Date.now() > BIRTHDAY.getTime()+86400000) BIRTHDAY.setFullYear(BIRTHDAY.getFullYear()+1);
+const CANDLE_COUNT = 8;
+
+/* ---------------------- Quality tiers ---------------------- */
+const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+const DPR = Math.min(window.devicePixelRatio||1, 1.5);
+let QUALITY = isMobile ? 1 : 2;   // 0 low, 1 mid, 2 high
+const tierCount = (a,b,c)=> QUALITY>=2?c : QUALITY===1?b : a;
+
+/* ---------------------- Three basics ---------------------- */
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:false, alpha:false, powerPreference:'high-performance'});
+renderer.setPixelRatio(DPR);
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x021017, 1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.82;
+renderer.outputEncoding = THREE.sRGBEncoding;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x042f3c, 0.016);
+const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 2000);
+camera.position.set(0,0,60);
+
+const clock = new THREE.Clock();
+const COL = { deep:new THREE.Color(0x042f3c), aqua:new THREE.Color(0x00d9ff), turq:new THREE.Color(0x40e0d0), foam:new THREE.Color(0x7fffd4), white:new THREE.Color(0xd8ffff) };
+
+/* Lights */
+scene.add(new THREE.AmbientLight(0x0a3a48, 1.1));
+const key = new THREE.DirectionalLight(0x7fffd4, 1.1); key.position.set(3,10,6); scene.add(key);
+const rim = new THREE.PointLight(0x00d9ff, 1.4, 400); rim.position.set(-20,10,30); scene.add(rim);
+
+/* =======================================================================
+   SHADER LIBRARY
+   ======================================================================= */
+const GLSL = {
+  // Soft radial-glow twinkling particle
+  particleVert:`
+    uniform float uTime; uniform float uSize; uniform float uPix;
+    attribute float aRand; attribute float aScale; attribute vec3 aColor;
+    attribute vec3 aVel;
+    varying float vTw; varying vec3 vCol;
+    void main(){
+      vCol = aColor;
+      vec3 p = position;
+      float t = uTime;
+      p += aVel * sin(t*0.4 + aRand*6.28) * 1.5;
+      p.y += sin(t*0.6 + aRand*10.0)*0.6;
+      vTw = 0.55 + 0.45*sin(t*2.0 + aRand*20.0);
+      vec4 mv = modelViewMatrix * vec4(p,1.0);
+      gl_Position = projectionMatrix * mv;
+      float ps = uSize * aScale * vTw * uPix * (300.0 / -mv.z);
+      gl_PointSize = clamp(ps, 0.0, 46.0*uPix);
+    }`,
+  particleFrag:`
+    precision mediump float;
+    varying float vTw; varying vec3 vCol;
+    void main(){
+      vec2 uv = gl_PointCoord - 0.5;
+      float d = length(uv);
+      if(d>0.5) discard;
+      float glow = smoothstep(0.5,0.0,d);
+      float core = smoothstep(0.16,0.0,d);
+      vec3 c = vCol*glow*0.8 + vec3(1.0)*core*0.35;
+      float a = glow*vTw*0.5;
+      gl_FragColor = vec4(c*a, a);
+    }`,
+  // Gerstner ocean water with fresnel + star reflection sparkle
+  waterVert:`
+    uniform float uTime;
+    varying vec3 vWorld; varying vec3 vNormal; varying float vElev; varying vec2 vUv;
+    vec3 gerstner(vec3 p, vec2 dir, float steep, float wl, float t){
+      float k = 6.2831/wl; float c = sqrt(9.8/k); vec2 d = normalize(dir);
+      float f = k*(dot(d,p.xz)-c*t); float a = steep/k;
+      return vec3(d.x*a*cos(f), a*sin(f), d.y*a*cos(f));
+    }
+    void main(){
+      vUv = uv; vec3 p = position; float t = uTime;
+      vec3 g = vec3(0.0);
+      g += gerstner(p, vec2(1.0,0.6), 0.32, 26.0, t);
+      g += gerstner(p, vec2(-0.7,1.0), 0.28, 15.0, t);
+      g += gerstner(p, vec2(0.4,-0.9), 0.22, 8.0, t);
+      g += gerstner(p, vec2(1.0,0.2), 0.16, 4.0, t);
+      p += g; vElev = g.y;
+      // approx normal
+      float e=0.6;
+      vec3 px=position+vec3(e,0.0,0.0), pz=position+vec3(0.0,0.0,e);
+      px += gerstner(px, vec2(1.0,0.6),0.32,26.0,t)+gerstner(px,vec2(-0.7,1.0),0.28,15.0,t);
+      pz += gerstner(pz, vec2(1.0,0.6),0.32,26.0,t)+gerstner(pz,vec2(-0.7,1.0),0.28,15.0,t);
+      vNormal = normalize(cross(pz-p, px-p));
+      vec4 wp = modelMatrix*vec4(p,1.0); vWorld = wp.xyz;
+      gl_Position = projectionMatrix*viewMatrix*wp;
+    }`,
+  waterFrag:`
+    precision highp float;
+    uniform float uTime; uniform vec3 uDeep; uniform vec3 uAqua; uniform vec3 uFoam;
+    uniform vec3 uCam; uniform vec2 uRipples[8]; uniform float uRipT[8];
+    varying vec3 vWorld; varying vec3 vNormal; varying float vElev; varying vec2 vUv;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+    // caustic-ish
+    float caustic(vec2 p,float t){
+      vec2 i=p; float c=1.0; float inten=0.006;
+      for(int n=0;n<3;n++){
+        float ti=t*0.4+float(n)*1.7;
+        i=p+vec2(cos(ti-i.x)+sin(ti+i.y),sin(ti-i.y)+cos(ti+i.x));
+        c+=1.0/length(vec2(p.x/(sin(i.x+ti)/inten),p.y/(cos(i.y+ti)/inten)));
+      }
+      c/=3.0; c=1.17-pow(c,1.4); return clamp(pow(abs(c),8.0),0.0,1.0);
+    }
+    void main(){
+      vec3 V = normalize(uCam - vWorld);
+      float fres = pow(1.0 - max(dot(V, normalize(vNormal)),0.0), 3.0);
+      vec3 base = mix(uDeep, uAqua, clamp(vElev*0.25+0.4,0.0,1.0));
+      // star sparkle from reflected sky
+      float spk = pow(max(vNormal.y,0.0), 40.0);
+      float stars = step(0.9992, hash(floor(vWorld.xz*0.6 + vNormal.xy*3.0)));
+      base += vec3(stars)*spk*1.4;
+      float ca = caustic(vWorld.xz*0.05, uTime);
+      base += uFoam*ca*0.35;
+      base += uFoam*fres*0.9;
+      // bioluminescent ripples on tap
+      float rip=0.0;
+      for(int i=0;i<8;i++){
+        float age=uTime-uRipT[i];
+        if(age>0.0 && age<3.0){
+          float dr=distance(vWorld.xz,uRipples[i]);
+          float ring=abs(dr-age*16.0);
+          rip += smoothstep(2.5,0.0,ring)*(1.0-age/3.0);
+        }
+      }
+      base += uFoam*rip*1.6;
+      float foam = smoothstep(0.55,0.9,vElev*0.35+0.5);
+      base = mix(base,uFoam,foam*0.25);
+      gl_FragColor = vec4(base, 0.92);
+    }`,
+  // Fresnel edge-light for whale / crystal
+  fresnelVert:`
+    varying vec3 vN; varying vec3 vV; varying vec3 vP; varying float vY;
+    void main(){
+      vN = normalize(normalMatrix*normal);
+      vec4 mv = modelViewMatrix*vec4(position,1.0);
+      vV = normalize(-mv.xyz); vP = position; vY = position.y;
+      gl_Position = projectionMatrix*mv;
+    }`,
+  whaleFrag:`
+    precision mediump float;
+    uniform float uTime; uniform vec3 uEdge; uniform vec3 uBody; uniform float uPulse;
+    varying vec3 vN; varying vec3 vV; varying vec3 vP;
+    void main(){
+      float f = pow(1.0 - max(dot(vN,vV),0.0), 2.2);
+      vec3 c = mix(uBody, uEdge, f);
+      c += uEdge * uPulse * 0.6 * (0.5+0.5*sin(vP.y*0.4+uTime*3.0));
+      c += uEdge * f * 0.8;
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+  // Jellyfish bell with tentacle sway (vertex)
+  jellyVert:`
+    uniform float uTime; uniform float uFlee;
+    varying vec3 vN; varying vec3 vV; varying float vY;
+    void main(){
+      vec3 p = position; vY = p.y;
+      float pulse = sin(uTime*1.6)*0.5+0.5;
+      if(p.y<0.0){ // tentacles
+        p.x += sin(uTime*2.0 + p.y*1.2)*0.25*(-p.y*0.3);
+        p.z += cos(uTime*1.7 + p.y*1.0)*0.25*(-p.y*0.3);
+      } else { // bell breathing
+        p.xz *= 1.0 + pulse*0.08;
+        p.y  *= 1.0 - pulse*0.05;
+      }
+      vN = normalize(normalMatrix*normal);
+      vec4 mv = modelViewMatrix*vec4(p,1.0); vV=normalize(-mv.xyz);
+      gl_Position = projectionMatrix*mv;
+    }`,
+  jellyFrag:`
+    precision mediump float;
+    uniform float uTime; uniform vec3 uCol; uniform float uGlow;
+    varying vec3 vN; varying vec3 vV; varying float vY;
+    void main(){
+      float f = pow(1.0-max(dot(vN,vV),0.0),2.0);
+      vec3 c = uCol*(0.4+f);
+      c += uCol*uGlow*0.8;
+      float a = (vY<0.0)? 0.32 : (0.35+f*0.5);
+      c += vec3(1.0)*f*0.5;
+      gl_FragColor = vec4(c, a);
+    }`,
+  // Crystal heart refraction-ish
+  crystalFrag:`
+    precision mediump float;
+    uniform float uTime; uniform float uBeat; uniform vec3 uA; uniform vec3 uB;
+    varying vec3 vN; varying vec3 vV; varying vec3 vP;
+    void main(){
+      float f = pow(1.0-max(dot(vN,vV),0.0),1.6);
+      float bands = sin(vP.y*8.0 + uTime*2.0)*0.5+0.5;
+      vec3 c = mix(uA,uB,f);
+      c += uB*bands*0.3;
+      c += vec3(1.0)*pow(f,3.0)*1.2;
+      c *= (0.9 + uBeat*0.5);
+      gl_FragColor = vec4(c, 0.72+f*0.28);
+    }`,
+  // God rays plane
+  raysFrag:`
+    precision mediump float;
+    uniform float uTime; varying vec2 vUv;
+    void main(){
+      vec2 uv = vUv-0.5;
+      float ang = atan(uv.x,uv.y);
+      float r = length(uv);
+      float rays = 0.0;
+      rays += sin(ang*8.0 + uTime*0.2)*0.5+0.5;
+      rays *= smoothstep(0.7,0.0,r);
+      rays *= smoothstep(0.0,0.3,uv.y+0.5);
+      gl_FragColor = vec4(vec3(0.0,0.85,1.0)*rays*0.25, rays*0.4);
+    }`,
+  raysVert:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  // Final post pass: grain + chromatic aberration + vignette (+ tone already ACES in renderer, but keep gentle)
+  postFrag:`
+    precision highp float;
+    uniform sampler2D tDiffuse; uniform float uTime; uniform float uAberr; uniform float uGrain; uniform float uVig;
+    varying vec2 vUv;
+    float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+    void main(){
+      vec2 uv=vUv; vec2 dir=uv-0.5; float d=length(dir);
+      float ab=uAberr*(0.0025+d*0.01);
+      vec3 col;
+      col.r=texture2D(tDiffuse, uv - dir*ab).r;
+      col.g=texture2D(tDiffuse, uv).g;
+      col.b=texture2D(tDiffuse, uv + dir*ab).b;
+      // vignette
+      float vig=smoothstep(0.95,0.35,d);
+      col*=mix(1.0,vig,uVig);
+      // film grain
+      float g=(rnd(uv*vec2(1920.0,1080.0)+uTime)-0.5)*uGrain;
+      col+=g;
+      gl_FragColor=vec4(col,1.0);
+    }`,
+  postVert:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`
+};
+
+/* =======================================================================
+   POST-PROCESSING
+   ======================================================================= */
+let composer, bloomPass, finalPass;
+function buildComposer(){
+  composer = new THREE.EffectComposer(renderer);
+  composer.addPass(new THREE.RenderPass(scene, camera));
+  bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),
+    tierCount(0.32,0.42,0.55), 0.55, 0.82);
+  composer.addPass(bloomPass);
+  finalPass = new THREE.ShaderPass({
+    uniforms:{ tDiffuse:{value:null}, uTime:{value:0}, uAberr:{value:1.0}, uGrain:{value:isMobile?0.05:0.07}, uVig:{value:0.85} },
+    vertexShader: GLSL.postVert, fragmentShader: GLSL.postFrag
+  });
+  finalPass.renderToScreen = true;
+  composer.addPass(finalPass);
+}
+
+/* =======================================================================
+   SCENE GROUPS  (each roughly one journey section; toggled by scroll)
+   ======================================================================= */
+const groups = {};
+const rand = (a,b)=>a+Math.random()*(b-a);
+
+/* ---- shared helper: build a particle cloud ---- */
+function makeParticles(count, opts={}){
+  const g = new THREE.BufferGeometry();
+  const pos = new Float32Array(count*3), col = new Float32Array(count*3),
+        rnd = new Float32Array(count), scl = new Float32Array(count), vel = new Float32Array(count*3);
+  const palette = opts.palette || [COL.aqua, COL.turq, COL.foam, COL.white];
+  for(let i=0;i<count;i++){
+    const p = opts.spawn ? opts.spawn(i) : new THREE.Vector3(rand(-80,80),rand(-40,40),rand(-80,80));
+    pos[i*3]=p.x; pos[i*3+1]=p.y; pos[i*3+2]=p.z;
+    const c = palette[(Math.random()*palette.length)|0];
+    col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b;
+    rnd[i]=Math.random(); scl[i]=rand(opts.smin||0.5, opts.smax||1.8);
+    vel[i*3]=rand(-1,1); vel[i*3+1]=rand(-1,1); vel[i*3+2]=rand(-1,1);
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  g.setAttribute('aColor', new THREE.BufferAttribute(col,3));
+  g.setAttribute('aRand', new THREE.BufferAttribute(rnd,1));
+  g.setAttribute('aScale', new THREE.BufferAttribute(scl,1));
+  g.setAttribute('aVel', new THREE.BufferAttribute(vel,3));
+  const m = new THREE.ShaderMaterial({
+    uniforms:{ uTime:{value:0}, uSize:{value:opts.size||18}, uPix:{value:DPR} },
+    vertexShader:GLSL.particleVert, fragmentShader:GLSL.particleFrag,
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending
+  });
+  const pts = new THREE.Points(g,m);
+  pts.userData.mat = m; pts.userData.homePos = pos.slice();
+  return pts;
+}
+
+/* ---- text -> particle target positions (for MUBARRA assembly) ---- */
+function textTargets(text, num){
+  const c = document.createElement('canvas'); c.width=1024; c.height=256;
+  const x = c.getContext('2d'); x.fillStyle='#fff'; x.font='bold 180px Georgia'; x.textAlign='center'; x.textBaseline='middle';
+  x.fillText(text, 512, 128);
+  const data = x.getImageData(0,0,c.width,c.height).data; const pts=[];
+  for(let i=0;i<num*30 && pts.length<num;i++){
+    const px=(Math.random()*c.width)|0, py=(Math.random()*c.height)|0;
+    if(data[(py*c.width+px)*4+3]>128){
+      pts.push(new THREE.Vector3((px-512)/12, -(py-128)/12, rand(-2,2)));
+    }
+  }
+  while(pts.length<num) pts.push(new THREE.Vector3(rand(-40,40),rand(-16,16),rand(-2,2)));
+  return pts;
+}
+
+/* =========================== SECTION 0/1: NAME + AMBIENT FIELD =========================== */
+const AMBIENT_N = tierCount(2500,4500,7000);
+const ambient = makeParticles(AMBIENT_N, {size:16, smin:0.4, smax:1.6});
+scene.add(ambient);
+groups.ambient = ambient;
+
+// name assembly particles
+const NAME_N = tierCount(1400,2400,3600);
+const nameTargets = textTargets("MUBARRA", NAME_N);
+const namePts = makeParticles(NAME_N, {size:14, smin:0.6, smax:1.4,
+  palette:[COL.foam,COL.aqua,COL.white],
+  spawn:()=> new THREE.Vector3(rand(-120,120),rand(-80,80),rand(-120,120))});
+namePts.position.z = 20;
+scene.add(namePts);
+groups.name = namePts;
+namePts.userData.targets = nameTargets;
+namePts.userData.assemble = 0;
+
+/* =========================== SECTION 2: SEA OF STARS =========================== */
+const seaGroup = new THREE.Group(); seaGroup.visible=false; scene.add(seaGroup); groups.sea=seaGroup;
+const waterGeo = new THREE.PlaneGeometry(600,600, tierCount(80,140,200), tierCount(80,140,200));
+waterGeo.rotateX(-Math.PI/2);
+const RIP_N=8; const ripPos=[]; const ripT=new Float32Array(RIP_N).fill(-99);
+for(let i=0;i<RIP_N;i++) ripPos.push(new THREE.Vector2(9999,9999));
+const waterMat = new THREE.ShaderMaterial({
+  uniforms:{ uTime:{value:0}, uDeep:{value:COL.deep}, uAqua:{value:COL.aqua}, uFoam:{value:COL.foam},
+    uCam:{value:new THREE.Vector3()}, uRipples:{value:ripPos}, uRipT:{value:ripT} },
+  vertexShader:GLSL.waterVert, fragmentShader:GLSL.waterFrag, transparent:true
+});
+const water = new THREE.Mesh(waterGeo, waterMat); water.position.y=-18; seaGroup.add(water);
+// star field above
+const stars = makeParticles(tierCount(1500,2500,4000), {size:10, smin:0.3, smax:1.2,
+  palette:[COL.white,COL.aqua,COL.foam],
+  spawn:()=> new THREE.Vector3(rand(-200,200),rand(10,120),rand(-200,80))});
+seaGroup.add(stars);
+// shooting stars
+const shooters=[];
+for(let i=0;i<tierCount(2,3,5);i++){
+  const g=new THREE.BufferGeometry();
+  const L=14, arr=new Float32Array(L*3);
+  g.setAttribute('position', new THREE.BufferAttribute(arr,3));
+  const mat=new THREE.LineBasicMaterial({color:0xd8ffff, transparent:true, opacity:0, blending:THREE.AdditiveBlending});
+  const line=new THREE.Line(g,mat); seaGroup.add(line);
+  shooters.push({line, arr, L, t:rand(0,8), dur:rand(1.0,1.8), start:new THREE.Vector3(), dir:new THREE.Vector3()});
+}
+function resetShooter(s){
+  s.t=0; s.dur=rand(1.0,1.8);
+  s.start.set(rand(-120,120), rand(40,100), rand(-120,-20));
+  s.dir.set(rand(-1,1), rand(-0.6,-0.2), rand(0.3,1)).normalize().multiplyScalar(rand(60,110));
+}
+shooters.forEach(resetShooter);
+
+/* =========================== SECTION 3: WHALE DEPTHS =========================== */
+const whaleGroup = new THREE.Group(); whaleGroup.visible=false; scene.add(whaleGroup); groups.whale=whaleGroup;
+// god rays
+const raysMat = new THREE.ShaderMaterial({uniforms:{uTime:{value:0}}, vertexShader:GLSL.raysVert, fragmentShader:GLSL.raysFrag, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide});
+const rays = new THREE.Mesh(new THREE.PlaneGeometry(400,400), raysMat); rays.position.set(0,40,-60); whaleGroup.add(rays);
+// build a low-poly whale from primitives
+function buildWhale(scale, edgeCol){
+  const grp = new THREE.Group();
+  const mat = new THREE.ShaderMaterial({
+    uniforms:{ uTime:{value:0}, uEdge:{value:new THREE.Color(edgeCol)}, uBody:{value:new THREE.Color(0x05323f)}, uPulse:{value:0} },
+    vertexShader:GLSL.fresnelVert, fragmentShader:GLSL.whaleFrag
+  });
+  grp.userData.mat = mat;
+  const body = new THREE.Mesh(new THREE.SphereGeometry(3,14,10), mat); body.scale.set(3.2,1.2,1.3); grp.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(2.2,12,10), mat); head.position.set(9,0,0); head.scale.set(1.6,1.1,1.2); grp.add(head);
+  const tailStem = new THREE.Mesh(new THREE.ConeGeometry(1.6,7,10), mat); tailStem.rotation.z=Math.PI/2; tailStem.position.set(-10,0,0); grp.add(tailStem);
+  const fluke = new THREE.Mesh(new THREE.BoxGeometry(1.2,0.4,8), mat); fluke.position.set(-13.5,0,0); grp.add(fluke);
+  const finL = new THREE.Mesh(new THREE.BoxGeometry(6,0.4,2.2), mat); finL.position.set(2,-1,3.5); finL.rotation.set(0,0.4,-0.5); grp.add(finL);
+  const finR = finL.clone(); finR.position.z=-3.5; finR.rotation.set(0,-0.4,-0.5); grp.add(finR);
+  const dorsal = new THREE.Mesh(new THREE.ConeGeometry(1.2,2.5,8), mat); dorsal.position.set(-2,3,0); grp.add(dorsal);
+  grp.scale.setScalar(scale);
+  return grp;
+}
+const whale = buildWhale(1.0, 0x00d9ff); whaleGroup.add(whale);
+const baby = buildWhale(0.45, 0x7fffd4); whaleGroup.add(baby);
+whale.userData.spin=0; whale.userData.sing=0;
+// whale sound ripples (rings)
+const soundRings=[];
+for(let i=0;i<4;i++){
+  const r=new THREE.Mesh(new THREE.RingGeometry(1,1.2,40), new THREE.MeshBasicMaterial({color:0x00d9ff,transparent:true,opacity:0,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+  r.rotation.y=Math.PI/2; whaleGroup.add(r); soundRings.push({mesh:r,t:i*0.8});
+}
+// deep-sea particulate
+const deepDust = makeParticles(tierCount(800,1400,2200), {size:8, smin:0.3, smax:1.0, palette:[COL.turq,COL.aqua],
+  spawn:()=> new THREE.Vector3(rand(-80,80),rand(-40,40),rand(-80,40))});
+whaleGroup.add(deepDust);
+// spiral bubbles released on tap
+const whaleBubbles = makeParticles(300, {size:12, smin:0.4,smax:1.2, palette:[COL.foam,COL.white,COL.aqua],
+  spawn:()=> new THREE.Vector3(9999,9999,9999)});
+whaleGroup.add(whaleBubbles);
+let whaleBubbleActive=-99;
+
+/* =========================== SECTION 4: BUBBLE ASCENT =========================== */
+const bubbleGroup = new THREE.Group(); bubbleGroup.visible=false; scene.add(bubbleGroup); groups.bubble=bubbleGroup;
+const COMPLIMENTS = [
+  "Your laugh is the best sound in any room.",
+  "You make ordinary Tuesdays feel like a celebration.",
+  "You're the calmest, steadiest heart I know.",
+  "Your kindness reaches people you'll never even meet.",
+  "You think you're not brave — you're the bravest.",
+  "Everything tastes better because you made it with love.",
+  "You forgive faster than anyone I've ever known.",
+  "You turn my worst days soft just by being near.",
+  "Your mind is quick, curious, and endlessly beautiful.",
+  "You are, quietly, the strongest person in every home you enter."
+];
+const bubbleObjs=[];
+function makeBubble(i){
+  const mat = new THREE.ShaderMaterial({
+    uniforms:{ uTime:{value:0}, uCol:{value:new THREE.Color(0x7fffd4)}, uGlow:{value:0} },
+    vertexShader:GLSL.fresnelVert, fragmentShader:GLSL.jellyFrag, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending
+  });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(rand(2.4,4),16,14), mat);
+  m.position.set(rand(-26,26), rand(-30,-10), rand(-10,14));
+  m.userData={mat, popped:false, idx:i, speed:rand(1.5,3.2), phase:rand(0,6.28), glow:0};
+  bubbleGroup.add(m); bubbleObjs.push(m);
+}
+for(let i=0;i<10;i++) makeBubble(i);
+// heart burst particles reused when a bubble pops
+const heartBurst = makeParticles(600,{size:14,smin:0.4,smax:1.4,palette:[COL.foam,COL.aqua,COL.white],spawn:()=>new THREE.Vector3(9999,9999,9999)});
+bubbleGroup.add(heartBurst);
+let heartBurstActive=-99, heartBurstPos=new THREE.Vector3();
+
+/* =========================== SECTION 5: JELLYFISH GARDEN =========================== */
+const jellyGroup = new THREE.Group(); jellyGroup.visible=false; scene.add(jellyGroup); groups.jelly=jellyGroup;
+function makeJellyGeo(){
+  // bell hemisphere + tentacle lines merged into one geometry via points
+  const bell = new THREE.SphereGeometry(3,18,12,0,Math.PI*2,0,Math.PI*0.55);
+  return bell;
+}
+const jellies=[];
+for(let i=0;i<tierCount(5,7,10);i++){
+  const mat=new THREE.ShaderMaterial({
+    uniforms:{uTime:{value:rand(0,10)}, uCol:{value:new THREE.Color([0x00d9ff,0x7fffd4,0x40e0d0,0xa0e0ff][i%4])}, uGlow:{value:0}, uFlee:{value:0}},
+    vertexShader:GLSL.jellyVert, fragmentShader:GLSL.jellyFrag, transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending
+  });
+  const bell=new THREE.Mesh(makeJellyGeo(), mat);
+  const grp=new THREE.Group(); grp.add(bell);
+  // tentacles as thin cones
+  for(let t=0;t<6;t++){
+    const ang=t/6*Math.PI*2;
+    const tt=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.02,6,4), mat);
+    tt.position.set(Math.cos(ang)*1.6,-3,Math.sin(ang)*1.6);
+    grp.add(tt);
+  }
+  grp.position.set(rand(-30,30),rand(-16,16),rand(-16,10));
+  grp.userData={mat, home:grp.position.clone(), vel:new THREE.Vector3(), phase:rand(0,6.28)};
+  jellyGroup.add(grp); jellies.push(grp);
+}
+
+/* =========================== SECTION 6: MESSAGE PEARLS =========================== */
+const pearlGroup=new THREE.Group(); pearlGroup.visible=false; scene.add(pearlGroup); groups.pearl=pearlGroup;
+const PEARL_MSGS=[
+  ["The day we met","I didn't know it yet, Mubarra, but the whole rest of my life started that afternoon."],
+  ["Your patience","You waited for me to become who I am, and never once made me feel late."],
+  ["Home","Home was never a place for me until it became wherever you're standing."],
+  ["Your hands","They fix, they cook, they hold me together — I'd know them in the dark."],
+  ["Every morning","Waking up next to you is the only alarm I've never wanted to silence."],
+  ["Your strength","You carry so much so quietly. Today, let me carry the joy for you."],
+  ["The little things","The tea you leave by my side, the song you hum — I notice all of it, Mubarra."],
+  ["Forever","However long forever turns out to be, I'm choosing you for every single day of it."]
+];
+const pearls=[];
+for(let i=0;i<8;i++){
+  const mat=new THREE.MeshStandardMaterial({color:0xbfefff, emissive:0x0a5a6a, roughness:0.15, metalness:0.3});
+  const m=new THREE.Mesh(new THREE.SphereGeometry(2,20,16), mat);
+  const ang=i/8*Math.PI*2;
+  m.position.set(Math.cos(ang)*20, -14+Math.sin(ang*2)*2, Math.sin(ang)*14-4);
+  m.userData={idx:i, mat, opened:false, glow:0, baseY:m.position.y};
+  pearlGroup.add(m); pearls.push(m);
+}
+// seabed subtle
+const seabed=makeParticles(tierCount(500,900,1500),{size:8,smin:0.3,smax:0.9,palette:[COL.turq,COL.deep],
+  spawn:()=>new THREE.Vector3(rand(-60,60),-20+rand(-3,3),rand(-40,20))});
+pearlGroup.add(seabed);
+
+/* =========================== SECTION 7: CAKE LAGOON =========================== */
+const cakeGroup=new THREE.Group(); cakeGroup.visible=false; scene.add(cakeGroup); groups.cake=cakeGroup;
+const lily=new THREE.Mesh(new THREE.CylinderGeometry(11,12,0.6,32), new THREE.MeshStandardMaterial({color:0x0a6a5a, emissive:0x063a33, roughness:0.4}));
+lily.position.y=-8; cakeGroup.add(lily);
+const cake=new THREE.Group(); cake.position.y=-7.6; cakeGroup.add(cake);
+function tier(r,h,y,c){ const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,40), new THREE.MeshStandardMaterial({color:c,emissive:0x220818,roughness:0.5,metalness:0.05})); m.position.y=y; cake.add(m);
+  // frosting drip ring
+  const fr=new THREE.Mesh(new THREE.TorusGeometry(r,0.35,8,40), new THREE.MeshStandardMaterial({color:0xffe6f2,emissive:0x40202c,roughness:0.3})); fr.rotation.x=Math.PI/2; fr.position.y=y+h/2-0.2; cake.add(fr); return m;}
+tier(7,3.2,1.6,0xf7d9e6); tier(5,3.0,4.8,0xffe9c9); tier(3.2,2.6,7.6,0xf3c6d8);
+// hidden message inside cake
+const innerMsg = makeTextSprite("Happy Birthday Mubarra!", 0x00ffe0);
+innerMsg.position.set(0,5,0); innerMsg.scale.multiplyScalar(0.9); innerMsg.material.opacity=0; cake.add(innerMsg);
+// candles
+const candles=[]; const flameMat_list=[];
+const flameShader = {
+  vert:`uniform float uTime; uniform float uLife; varying vec2 vUv; void main(){ vUv=uv; vec3 p=position;
+    float flick = sin(uTime*20.0 + position.y*10.0)*0.08*uLife; p.x+=flick*p.y; p.y*=uLife;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}`,
+  frag:`precision highp float; uniform float uLife; varying vec2 vUv; void main(){
+    float d=distance(vUv,vec2(0.5,0.35)); float f=smoothstep(0.5,0.0,d);
+    vec3 c=mix(vec3(1.0,0.9,0.4),vec3(0.2,0.9,1.0),vUv.y);
+    gl_FragColor=vec4(c*f, f*uLife);}`
+};
+for(let i=0;i<CANDLE_COUNT;i++){
+  const ang=i/CANDLE_COUNT*Math.PI*2;
+  const cx=Math.cos(ang)*2.2, cz=Math.sin(ang)*2.2;
+  const stick=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,1.6,8), new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x224455}));
+  stick.position.set(cx,9.6,cz); cake.add(stick);
+  const fmat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uLife:{value:1}}, vertexShader:flameShader.vert, fragmentShader:flameShader.frag, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending});
+  const flame=new THREE.Mesh(new THREE.PlaneGeometry(1,1.6), fmat); flame.position.set(cx,10.8,cz);
+  cake.add(flame);
+  candles.push({flame, fmat, lit:true, cx, cz, ang}); flameMat_list.push(fmat);
+}
+// cut slice piece
+const slice=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,8.8,40,1,false,0,Math.PI/4),
+  new THREE.MeshStandardMaterial({color:0xf3c6d8,emissive:0x220818,roughness:0.5}));
+slice.position.copy(cake.position); slice.position.y+=3.5; slice.visible=false; cakeGroup.add(slice);
+const frostingTrail=makeParticles(400,{size:14,smin:0.4,smax:1.2,palette:[COL.foam,COL.white,new THREE.Color(0xffcce6)],spawn:()=>new THREE.Vector3(9999,9999,9999)});
+cakeGroup.add(frostingTrail); let frostIdx=0;
+// confetti + balloons
+const confetti=makeParticles(600,{size:16,smin:0.6,smax:1.6,palette:[COL.foam,COL.aqua,new THREE.Color(0xffd9ec),new THREE.Color(0xfff2a8)],spawn:()=>new THREE.Vector3(9999,9999,9999)});
+cakeGroup.add(confetti); let confettiActive=-99;
+const balloons=[];
+for(let i=0;i<10;i++){
+  const bc=[0x00d9ff,0x7fffd4,0xff9ecb,0xfff2a8][i%4];
+  const b=new THREE.Mesh(new THREE.SphereGeometry(1.4,14,12), new THREE.MeshStandardMaterial({color:bc,emissive:new THREE.Color(bc).multiplyScalar(0.15),roughness:0.3}));
+  b.scale.y=1.25; b.position.set(rand(-14,14),-20,rand(-10,6)); b.visible=false;
+  b.userData={speed:rand(3,6),sway:rand(0,6.28)}; cakeGroup.add(b); balloons.push(b);
+}
+// firework name text particles
+const fwName = makeParticles(NAME_N, {size:14,smin:0.5,smax:1.4,palette:[COL.foam,COL.aqua,COL.white],spawn:()=>new THREE.Vector3(9999,9999,9999)});
+cakeGroup.add(fwName); fwName.userData.targets = textTargets("MUBARRA", NAME_N).map(v=>new THREE.Vector3(v.x,v.y+6,v.z)); fwName.userData.active=false;
+
+function makeTextSprite(text, color){
+  const c=document.createElement('canvas'); c.width=1024; c.height=256; const x=c.getContext('2d');
+  x.fillStyle='#'+new THREE.Color(color).getHexString(); x.font='bold 120px Georgia'; x.textAlign='center'; x.textBaseline='middle';
+  x.shadowColor=x.fillStyle; x.shadowBlur=30; x.fillText(text,512,128);
+  const tex=new THREE.CanvasTexture(c); tex.needsUpdate=true;
+  const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+  spr.scale.set(24,6,1); return spr;
+}
+
+/* =========================== SECTION 8: WISH LANTERNS =========================== */
+const lanternGroup=new THREE.Group(); lanternGroup.visible=false; scene.add(lanternGroup); groups.lantern=lanternGroup;
+const lanternWater=new THREE.Mesh(waterGeo.clone(), waterMat.clone());
+lanternWater.material.uniforms.uRipples.value=ripPos; lanternWater.material.uniforms.uRipT.value=ripT; lanternWater.material.uniforms.uCam.value=new THREE.Vector3();
+lanternWater.position.y=-20; lanternGroup.add(lanternWater);
+const lanterns=[];
+function releaseLantern(){
+  const grp=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(1.1,0.8,2.2,10), new THREE.MeshBasicMaterial({color:0xffb060,transparent:true,opacity:0.9}));
+  const glow=new THREE.PointLight(0xffc070,2,30); grp.add(body); grp.add(glow);
+  const halo=makeParticles(40,{size:16,smin:0.5,smax:1.2,palette:[new THREE.Color(0xffd090),COL.foam],spawn:()=>new THREE.Vector3(rand(-1,1),rand(-1,2),rand(-1,1))});
+  grp.add(halo);
+  grp.position.set(rand(-10,10),-14,rand(-6,4));
+  grp.userData={speed:rand(3,5),sway:rand(0,6.28),halo};
+  lanternGroup.add(grp); lanterns.push(grp);
+  // surfacing whale below
+  const w=buildWhale(0.6,0x7fffd4); w.position.set(rand(-20,20),-30,rand(-20,-5)); w.userData.rise=0; lanternGroup.add(w); lanterns.push(w);
+}
+const lanternStars=makeParticles(tierCount(1000,1600,2400),{size:9,smin:0.3,smax:1.1,palette:[COL.white,COL.aqua],
+  spawn:()=>new THREE.Vector3(rand(-160,160),rand(10,110),rand(-160,40))});
+lanternGroup.add(lanternStars);
+
+/* =========================== SECTION 9: FINALE — CRYSTAL HEART =========================== */
+const finaleGroup=new THREE.Group(); finaleGroup.visible=false; scene.add(finaleGroup); groups.finale=finaleGroup;
+// heart shape geometry
+function heartShape(){
+  const s=new THREE.Shape();
+  s.moveTo(0,3); s.bezierCurveTo(0,3,-2,6,-5,6); s.bezierCurveTo(-9,6,-9,1.5,-9,1.5);
+  s.bezierCurveTo(-9,-2.5,-5,-6,0,-9); s.bezierCurveTo(5,-6,9,-2.5,9,1.5);
+  s.bezierCurveTo(9,1.5,9,6,5,6); s.bezierCurveTo(2,6,0,3,0,3);
+  return s;
+}
+const heartGeo=new THREE.ExtrudeGeometry(heartShape(), {depth:3,bevelEnabled:true,bevelThickness:1,bevelSize:1,bevelSegments:4,steps:1});
+heartGeo.center(); heartGeo.scale(0.7,0.7,0.7);
+const crystalMat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uBeat:{value:0},uA:{value:new THREE.Color(0x00344a)},uB:{value:COL.aqua}}, vertexShader:GLSL.fresnelVert, fragmentShader:GLSL.crystalFrag, transparent:true, blending:THREE.NormalBlending, side:THREE.DoubleSide});
+const crystalHeart=new THREE.Mesh(heartGeo, crystalMat); crystalHeart.scale.setScalar(0.01); finaleGroup.add(crystalHeart);
+// converging particles
+const converge=makeParticles(tierCount(2000,3500,5500),{size:14,smin:0.4,smax:1.4,palette:[COL.aqua,COL.turq,COL.foam,COL.white],
+  spawn:()=>new THREE.Vector3(rand(-120,120),rand(-80,80),rand(-120,120))});
+finaleGroup.add(converge); converge.userData.conv=0;
+// finale water for reflections
+const finaleWater=new THREE.Mesh(waterGeo.clone(), waterMat.clone());
+finaleWater.material.uniforms.uRipples.value=ripPos; finaleWater.material.uniforms.uRipT.value=ripT; finaleWater.material.uniforms.uCam.value=new THREE.Vector3();
+finaleWater.position.y=-22; finaleGroup.add(finaleWater);
+// firework bursts
+const fireworks=[];
+function makeFirework(){
+  const p=makeParticles(180,{size:14,smin:0.4,smax:1.2,palette:[COL.foam,COL.aqua,new THREE.Color(0xffd9ec),COL.white],spawn:()=>new THREE.Vector3(0,0,0)});
+  finaleGroup.add(p); return {pts:p,t:99,origin:new THREE.Vector3(),vel:[]};
+}
+for(let i=0;i<tierCount(2,3,5);i++) fireworks.push(makeFirework());
+// breaching whales
+const breachW1=buildWhale(1.0,0x00d9ff), breachW2=buildWhale(0.6,0x7fffd4);
+breachW1.position.set(-25,-30,-30); breachW2.position.set(25,-32,-25);
+finaleGroup.add(breachW1); finaleGroup.add(breachW2);
+
+/* =======================================================================
+   CAMERA SPLINE — curved path across the journey with banking + breathing
+   ======================================================================= */
+const camPath = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0,0,60),      // name
+  new THREE.Vector3(6,2,44),      // countdown
+  new THREE.Vector3(-4,-6,30),    // sea of stars (low glide)
+  new THREE.Vector3(8,-14,10),    // dive to whale
+  new THREE.Vector3(-6,-4,24),    // bubbles
+  new THREE.Vector3(6,2,26),      // jelly
+  new THREE.Vector3(-4,-8,22),    // pearls
+  new THREE.Vector3(0,-2,30),     // cake
+  new THREE.Vector3(4,6,34),      // lanterns rising
+  new THREE.Vector3(0,2,40)       // finale
+], false, 'catmullrom', 0.5);
+const lookPath = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,0), new THREE.Vector3(0,-14,-10),
+  new THREE.Vector3(0,-14,-20), new THREE.Vector3(0,-6,0), new THREE.Vector3(0,0,-4),
+  new THREE.Vector3(0,-12,-10), new THREE.Vector3(0,-6,0), new THREE.Vector3(0,10,-10),
+  new THREE.Vector3(0,2,-10)
+], false, 'catmullrom', 0.5);
+
+/* =======================================================================
+   SCROLL STATE
+   ======================================================================= */
+const SECTIONS = 10;
+let scrollT = 0;      // 0..1 raw
+let scrollLerp = 0;   // smoothed
+const groupOrder = ['name','sea','whale','bubble','jelly','pearl','cake','lantern','finale'];
+const sectionGroup = [null,'name','sea','whale','bubble','jelly','pearl','cake','lantern','finale']; // index by section 0..9 (0 & 1 use ambient/name)
+
+function setActiveGroups(sec){
+  // show relevant group, hide the rest (with the ambient/name for early sections)
+  const active = sectionGroup[sec];
+  groupOrder.forEach(k=>{
+    const g=groups[k]; if(!g) return;
+    if(k==='name') return; // name handled separately
+    const on = (k===active);
+    if(g.visible!==on) g.visible=on;
+  });
+  // ambient always subtly present in sec 0/1
+  groups.ambient.visible = sec<=2;
+  groups.name.visible = sec<=1;
+}
+
+/* =======================================================================
+   AUDIO — Web Audio generative ambient + whale tones + chimes
+   ======================================================================= */
+const AudioSys = (()=>{
+  let ctx=null, master=null, pad=null, started=false, oceanNode=null;
+  const scale=[0,2,3,5,7,10,12]; // minor pentatonic-ish
+  function ensure(){
+    if(ctx) return;
+    try{
+      ctx=new (window.AudioContext||window.webkitAudioContext)();
+      master=ctx.createGain(); master.gain.value=0.0; master.connect(ctx.destination);
+      // reverb-ish via convolver with generated impulse
+      const conv=ctx.createConvolver(); const len=ctx.sampleRate*2.2; const imp=ctx.createBuffer(2,len,ctx.sampleRate);
+      for(let ch=0;ch<2;ch++){const d=imp.getChannelData(ch); for(let i=0;i<len;i++){d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.5);}}
+      conv.buffer=imp; const wet=ctx.createGain(); wet.gain.value=0.5; conv.connect(wet); wet.connect(master);
+      AudioSys._conv=conv; AudioSys._wet=wet;
+      // ocean noise bed
+      const bufLen=ctx.sampleRate*3; const nb=ctx.createBuffer(1,bufLen,ctx.sampleRate); const nd=nb.getChannelData(0);
+      for(let i=0;i<bufLen;i++) nd[i]=Math.random()*2-1;
+      const noise=ctx.createBufferSource(); noise.buffer=nb; noise.loop=true;
+      const nf=ctx.createBiquadFilter(); nf.type='lowpass'; nf.frequency.value=420;
+      const ng=ctx.createGain(); ng.gain.value=0.12;
+      const lfo=ctx.createOscillator(); lfo.frequency.value=0.08; const lg=ctx.createGain(); lg.gain.value=0.06;
+      lfo.connect(lg); lg.connect(ng.gain); lfo.start();
+      noise.connect(nf); nf.connect(ng); ng.connect(master); noise.start();
+      oceanNode={ng};
+    }catch(e){ showErr('audio init: '+e.message); }
+  }
+  function unlock(){
+    ensure(); if(!ctx) return;
+    if(ctx.state==='suspended') ctx.resume();
+    if(!started){ started=true; gsap.to(master.gain,{value:0.5,duration:3}); loop(); }
+  }
+  function loop(){
+    if(!ctx) return;
+    const base=110; // A2
+    const n=scale[(Math.random()*scale.length)|0]+ (Math.random()<0.4?12:0);
+    const freq=base*Math.pow(2,n/12);
+    const o=ctx.createOscillator(); o.type='sine'; o.frequency.value=freq;
+    const o2=ctx.createOscillator(); o2.type='triangle'; o2.frequency.value=freq*2.01;
+    const g=ctx.createGain(); g.gain.value=0;
+    o.connect(g); o2.connect(g); g.connect(AudioSys._conv); g.connect(master);
+    const now=ctx.currentTime; const dur=rand(3,6);
+    g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.10,now+1.2); g.gain.linearRampToValueAtTime(0,now+dur);
+    o.start(now); o2.start(now); o.stop(now+dur); o2.stop(now+dur);
+    setTimeout(loop, rand(2200,4200));
+  }
+  function chime(){
+    if(!ctx||!started) return;
+    const freq=[880,1046,1318,1568][(Math.random()*4)|0];
+    const o=ctx.createOscillator(); o.type='sine'; o.frequency.value=freq;
+    const g=ctx.createGain(); g.gain.value=0; o.connect(g); g.connect(AudioSys._conv); g.connect(master);
+    const now=ctx.currentTime; g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.14,now+0.02); g.gain.exponentialRampToValueAtTime(0.001,now+1.3);
+    o.start(now); o.stop(now+1.4);
+  }
+  function whaleSong(){
+    if(!ctx||!started) return;
+    const o=ctx.createOscillator(); o.type='sine';
+    const g=ctx.createGain(); g.gain.value=0; o.connect(g); g.connect(AudioSys._conv); g.connect(master);
+    const now=ctx.currentTime; const f0=rand(70,110);
+    o.frequency.setValueAtTime(f0,now);
+    o.frequency.linearRampToValueAtTime(f0*2.2,now+0.9);
+    o.frequency.linearRampToValueAtTime(f0*1.3,now+2.2);
+    g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.22,now+0.5); g.gain.linearRampToValueAtTime(0,now+2.6);
+    o.start(now); o.stop(now+2.7);
+  }
+  function whoosh(){
+    if(!ctx||!started) return;
+    const bufLen=ctx.sampleRate*0.5; const nb=ctx.createBuffer(1,bufLen,ctx.sampleRate); const nd=nb.getChannelData(0);
+    for(let i=0;i<bufLen;i++) nd[i]=(Math.random()*2-1)*Math.pow(1-i/bufLen,2);
+    const s=ctx.createBufferSource(); s.buffer=nb; const f=ctx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=800;
+    const g=ctx.createGain(); g.gain.value=0.4; s.connect(f); f.connect(g); g.connect(master);
+    const now=ctx.currentTime; f.frequency.setValueAtTime(1600,now); f.frequency.exponentialRampToValueAtTime(300,now+0.4);
+    s.start(now); s.stop(now+0.5);
+  }
+  return {unlock, chime, whaleSong, whoosh, get ready(){return started;}};
+})();
+
+/* =======================================================================
+   TOUCH TRAIL — glowing aqua trail + rising sparkles (2D overlay)
+   ======================================================================= */
+const trailCanvas=document.getElementById('trail');
+const tctx=trailCanvas.getContext('2d');
+let trailPts=[], sparks=[];
+function resizeTrail(){ trailCanvas.width=innerWidth*DPR; trailCanvas.height=innerHeight*DPR; tctx.setTransform(DPR,0,0,DPR,0,0);}
+resizeTrail();
+function addTrail(x,y){
+  trailPts.push({x,y,life:1});
+  if(Math.random()<0.5) sparks.push({x:x+rand(-8,8),y,vy:rand(-1.2,-0.4),vx:rand(-0.3,0.3),life:1,r:rand(1,2.6)});
+  if(trailPts.length>60) trailPts.shift();
+}
+function drawTrail(){
+  tctx.clearRect(0,0,innerWidth,innerHeight);
+  // trail as glowing polyline
+  for(let i=1;i<trailPts.length;i++){
+    const a=trailPts[i-1], b=trailPts[i];
+    const alpha=b.life*0.6;
+    tctx.strokeStyle=`rgba(0,217,255,${alpha})`;
+    tctx.lineWidth=b.life*14; tctx.lineCap='round';
+    tctx.shadowColor='rgba(64,224,208,'+alpha+')'; tctx.shadowBlur=18;
+    tctx.beginPath(); tctx.moveTo(a.x,a.y); tctx.lineTo(b.x,b.y); tctx.stroke();
+  }
+  tctx.shadowBlur=0;
+  trailPts.forEach(p=>p.life-=0.03); trailPts=trailPts.filter(p=>p.life>0);
+  // sparkles
+  sparks.forEach(s=>{
+    s.x+=s.vx; s.y+=s.vy; s.vy-=0.02; s.life-=0.02;
+    const rr=Math.max(0.01, s.r*Math.max(0,s.life));
+    tctx.fillStyle=`rgba(127,255,212,${Math.max(0,s.life)})`;
+    tctx.beginPath(); tctx.arc(s.x,s.y,rr,0,6.28); tctx.fill();
+  });
+  sparks=sparks.filter(s=>s.life>0);
+}
+
+/* =======================================================================
+   POINTER / RAYCAST INTERACTIONS
+   ======================================================================= */
+const raycaster=new THREE.Raycaster();
+const pointer=new THREE.Vector2();
+let pointerWorld=new THREE.Vector3();
+let ripIdx=0;
+let lastPointer={x:innerWidth/2,y:innerHeight/2};
+let pointerActive=false;
+let heartDrawPath=[]; // for easter egg
+
+function ndc(x,y){ pointer.x=(x/innerWidth)*2-1; pointer.y=-(y/innerHeight)*2+1; }
+
+function worldOnPlane(planeY){
+  raycaster.setFromCamera(pointer,camera);
+  const plane=new THREE.Plane(new THREE.Vector3(0,1,0), -planeY);
+  const pt=new THREE.Vector3();
+  raycaster.ray.intersectPlane(plane, pt);
+  return pt;
+}
+
+function addRipple(x,z){
+  ripPos[ripIdx].set(x,z); ripT[ripIdx]=clock.getElapsedTime();
+  waterMat.uniforms.uRipples.value=ripPos; waterMat.uniforms.uRipT.value=ripT;
+  ripIdx=(ripIdx+1)%RIP_N;
+}
+
+function currentSection(){ return THREE.MathUtils.clamp(Math.round(scrollLerp*(SECTIONS-1)), 0, SECTIONS-1); }
+
+function onTap(x,y){
+  ndc(x,y);
+  AudioSys.unlock();
+  const sec=currentSection();
+  // ripples on water sections
+  if(sec===2 || sec===8 || sec===9){
+    const p=worldOnPlane(sec===9? -22 : sec===8? -20 : -18);
+    if(p){ addRipple(p.x,p.z); AudioSys.chime(); }
+  }
+  // whale tap
+  if(sec===3){
+    raycaster.setFromCamera(pointer,camera);
+    const hit=raycaster.intersectObject(whale,true);
+    if(hit.length){
+      whale.userData.spin=1; whale.userData.sing=1; AudioSys.whaleSong();
+      whaleBubbleActive=clock.getElapsedTime();
+      // seed spiral bubbles from whale head
+      const wp=new THREE.Vector3(9,0,0).applyMatrix4(whale.matrixWorld);
+      const pos=whaleBubbles.geometry.attributes.position.array;
+      for(let i=0;i<pos.length/3;i++){ pos[i*3]=wp.x; pos[i*3+1]=wp.y; pos[i*3+2]=wp.z; }
+      whaleBubbles.geometry.attributes.position.needsUpdate=true;
+      soundRings.forEach((r,i)=>r.t=-i*0.4);
+    } else { AudioSys.chime(); }
+  }
+  // bubbles
+  if(sec===4){
+    raycaster.setFromCamera(pointer,camera);
+    const hit=raycaster.intersectObjects(bubbleObjs,false);
+    if(hit.length){ popBubble(hit[0].object); }
+  }
+  // pearls
+  if(sec===6){
+    raycaster.setFromCamera(pointer,camera);
+    const hit=raycaster.intersectObjects(pearls,false);
+    if(hit.length){ openPearl(hit[0].object); }
+  }
+  // cake candles
+  if(sec===7){
+    raycaster.setFromCamera(pointer,camera);
+    const flmeshes=candles.filter(c=>c.lit).map(c=>c.flame);
+    const hit=raycaster.intersectObjects(flmeshes,false);
+    if(hit.length){ blowCandle(hit[0].object); }
+  }
+  // easter egg: tap name 3x
+  if(sec<=1){ nameTapCount++; if(nameTapCount>=3){ nameTapCount=0; heartRain(); toast("You found me 💙"); } }
+}
+
+/* Bubble pop -> heart + compliment */
+function popBubble(m){
+  if(m.userData.popped) return; m.userData.popped=true;
+  m.visible=false; AudioSys.chime();
+  heartBurstActive=clock.getElapsedTime(); heartBurstPos.copy(m.position);
+  const pos=heartBurst.geometry.attributes.position.array;
+  for(let i=0;i<pos.length/3;i++){ pos[i*3]=m.position.x; pos[i*3+1]=m.position.y; pos[i*3+2]=m.position.z; }
+  heartBurst.geometry.attributes.position.needsUpdate=true;
+  toast(COMPLIMENTS[m.userData.idx % COMPLIMENTS.length]);
+  const remaining=bubbleObjs.filter(b=>!b.userData.popped).length;
+  if(remaining===0) toast("Ten small truths. There are a thousand more. 💙");
+}
+
+/* Pearl open -> card */
+function openPearl(m){
+  m.userData.opened=true; AudioSys.chime();
+  const [title,text]=PEARL_MSGS[m.userData.idx];
+  showCard(title,text,'🦪');
+}
+
+/* Candle blow */
+let candlesOut=0;
+function blowCandle(flameMesh){
+  const c=candles.find(c=>c.flame===flameMesh); if(!c||!c.lit) return;
+  c.lit=false; candlesOut++; AudioSys.whoosh();
+  gsap.to(c.fmat.uniforms.uLife,{value:0,duration:0.5});
+  // smoke wisp
+  smokeWisps.push({x:c.cx,y:11,z:c.cz,t:0});
+  if(candlesOut===CANDLE_COUNT){
+    document.getElementById('cakeHint').textContent="All out! Now swipe across the cake to cut a slice…";
+    cakeState.readyToCut=true;
+    toast("Make a wish, Mubarra ✨");
+  }
+}
+const smokeWisps=[];
+
+/* =======================================================================
+   UI: split text, dots, cards, toast
+   ======================================================================= */
+// split headings
+document.querySelectorAll('.split').forEach(el=>{
+  const t=el.dataset.text||el.textContent; el.textContent='';
+  [...t].forEach((ch)=>{
+    const s=document.createElement('span'); s.className='ch'; s.textContent=ch===' '?' ':ch;
+    el.appendChild(s);
+  });
+});
+function revealHeading(sectionEl){
+  const chs=sectionEl.querySelectorAll('.ch');
+  gsap.to(chs,{opacity:1,y:0,rotateX:0,filter:'blur(0px)',duration:0.7,stagger:0.04,ease:'power3.out',overwrite:true});
+  // shimmer sweep
+  gsap.fromTo(chs,{color:'#eaffff'},{color:'#7fffd4',duration:0.5,stagger:0.04,yoyo:true,repeat:1});
+}
+function hideHeading(sectionEl){
+  gsap.to(sectionEl.querySelectorAll('.ch'),{opacity:0,y:30,filter:'blur(6px)',duration:0.4,overwrite:true});
+}
+
+// progress dots
+const dotLabels=['Name','Countdown','Sea of Stars','Whale Depths','Bubbles','Jellyfish','Pearls','Cake Lagoon','Lanterns','Finale'];
+const dotsEl=document.getElementById('dots'); const dots=[];
+dotLabels.forEach((l,i)=>{
+  const d=document.createElement('div'); d.className='dot'; d.innerHTML=`<span class="lbl">${l}</span>`;
+  let holdTimer;
+  d.addEventListener('pointerdown',()=>{ holdTimer=setTimeout(()=>d.classList.add('hold'),120); });
+  d.addEventListener('pointerup',()=>{ clearTimeout(holdTimer); d.classList.remove('hold'); scrollToSection(i); });
+  d.addEventListener('pointerleave',()=>{ clearTimeout(holdTimer); d.classList.remove('hold'); });
+  dotsEl.appendChild(d); dots.push(d);
+});
+function scrollToSection(i){
+  const y=(i/(SECTIONS-1)) * (document.getElementById('scroller').scrollHeight - innerHeight);
+  window.scrollTo({top:Math.min(y, document.getElementById('scroller').scrollHeight-innerHeight-1), behavior:'smooth'});
+}
+
+// card
+const cardLayer=document.getElementById('cardLayer');
+function showCard(title,text,ico){
+  document.getElementById('cardTitle').textContent=title;
+  document.getElementById('cardText').textContent=text;
+  cardLayer.querySelector('.pearl-ico').textContent=ico||'🦪';
+  cardLayer.style.display='flex'; requestAnimationFrame(()=>cardLayer.classList.add('on'));
+}
+document.getElementById('cardClose').addEventListener('click',()=>{ cardLayer.classList.remove('on'); setTimeout(()=>cardLayer.style.display='none',400); });
+
+// toast
+let toastTimer;
+function toast(msg,dur=3400){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('on'),dur);
+}
+
+// glass button ripple + magnetic
+document.querySelectorAll('.glass-btn').forEach(btn=>{
+  btn.addEventListener('pointerdown',e=>{
+    const r=document.createElement('span'); r.className='ripple';
+    const rect=btn.getBoundingClientRect(); const size=Math.max(rect.width,rect.height)*1.4;
+    r.style.width=r.style.height=size+'px'; r.style.left=(e.clientX-rect.left)+'px'; r.style.top=(e.clientY-rect.top)+'px';
+    btn.appendChild(r); setTimeout(()=>r.remove(),600);
+  });
+  btn.addEventListener('pointermove',e=>{
+    const rect=btn.getBoundingClientRect(); const mx=e.clientX-rect.left-rect.width/2, my=e.clientY-rect.top-rect.height/2;
+    btn.style.transform=`translate(${mx*0.15}px,${my*0.2}px)`;
+  });
+  btn.addEventListener('pointerleave',()=>{ btn.style.transform=''; });
+});
+
+/* =======================================================================
+   COUNTDOWN
+   ======================================================================= */
+const flipsEl=document.getElementById('flips');
+const flipUnits=[['days','Days'],['hours','Hours'],['mins','Minutes'],['secs','Seconds']].map(([k,l])=>{
+  const u=document.createElement('div'); u.className='flip-unit';
+  const v=document.createElement('div'); v.className='flip'; v.textContent='00';
+  const lb=document.createElement('div'); lb.className='flip-lbl'; lb.textContent=l;
+  u.appendChild(v); u.appendChild(lb); flipsEl.appendChild(u); return {v,last:'00'};
+});
+let gateOpen=false;
+function updateCountdown(){
+  const diff=BIRTHDAY.getTime()-Date.now();
+  if(diff<=0 && !gateOpen){ openGate(); }
+  const d=Math.max(0,Math.floor(diff/86400000));
+  const h=Math.max(0,Math.floor(diff/3600000)%24);
+  const m=Math.max(0,Math.floor(diff/60000)%60);
+  const s=Math.max(0,Math.floor(diff/1000)%60);
+  const vals=[d,h,m,s].map(n=>String(n).padStart(2,'0'));
+  flipUnits.forEach((u,i)=>{ if(u.last!==vals[i]){ u.v.textContent=vals[i]; u.v.classList.remove('flash'); void u.v.offsetWidth; u.v.classList.add('flash'); u.last=vals[i]; }});
+}
+function openGate(){
+  gateOpen=true;
+  document.getElementById('cdNote').textContent="It's here. It's your day. 💙";
+  document.getElementById('skipBtn').textContent="Enter the ocean 🌊";
+  toast("Happy Birthday, Mubarra! The ocean opened for you.");
+  confettiBurstDOM();
+}
+document.getElementById('skipBtn').addEventListener('click',()=>{ AudioSys.unlock(); scrollToSection(2); toast("Skipping ahead — dive in ✨"); });
+setInterval(updateCountdown,1000); updateCountdown();
+
+function confettiBurstDOM(){ // lightweight DOM confetti for the gate
+  for(let i=0;i<40;i++){
+    const c=document.createElement('div');
+    c.style.cssText=`position:fixed;z-index:30;width:8px;height:12px;left:50%;top:40%;pointer-events:none;border-radius:2px;background:${['#00d9ff','#7fffd4','#40e0d0','#ffd9ec'][i%4]};`;
+    document.body.appendChild(c);
+    gsap.to(c,{x:rand(-260,260),y:rand(-200,400),rotation:rand(0,720),opacity:0,duration:rand(1.4,2.6),ease:'power2.out',onComplete:()=>c.remove()});
+  }
+}
+
+/* =======================================================================
+   CAKE flow: swipe to cut, decorate frosting
+   ======================================================================= */
+const cakeState={readyToCut:false, cut:false, orbit:0};
+let swipeStart=null;
+function handleCakeSwipe(x,y,phase){
+  const sec=currentSection(); if(sec!==7) return;
+  if(!cakeState.readyToCut||cakeState.cut){
+    // decorate frosting trail while candles present
+    ndc(x,y); const p=worldOnPlane(-2);
+    if(p){ const pos=frostingTrail.geometry.attributes.position.array; const i=frostIdx%400;
+      pos[i*3]=p.x*0.4; pos[i*3+1]=rand(0,8); pos[i*3+2]=p.z*0.4; frostingTrail.geometry.attributes.position.needsUpdate=true; frostIdx++; }
+    return;
+  }
+  if(phase==='start') swipeStart={x,y};
+  else if(phase==='end' && swipeStart){
+    const dx=x-swipeStart.x; if(Math.abs(dx)>60){ cutCake(); } swipeStart=null;
+  }
+}
+function cutCake(){
+  if(cakeState.cut) return; cakeState.cut=true; AudioSys.whoosh();
+  slice.visible=true; slice.position.copy(cake.position); slice.position.y+=4;
+  gsap.to(slice.position,{x:'+=6',y:'+=3',z:'+=4',duration:1.2,ease:'power2.out'});
+  gsap.to(slice.rotation,{z:0.6,duration:1.2});
+  gsap.to(innerMsg.material,{opacity:1,duration:1,delay:0.4});
+  // frosting particles
+  const pos=frostingTrail.geometry.attributes.position.array;
+  for(let i=0;i<400;i++){ pos[i*3]=rand(-3,3); pos[i*3+1]=rand(3,9); pos[i*3+2]=rand(-3,3); }
+  frostingTrail.geometry.attributes.position.needsUpdate=true;
+  document.getElementById('cakeHint').textContent="Happy Birthday, Mubarra! 🎂";
+  setTimeout(celebrate,900);
+}
+function celebrate(){
+  confettiActive=clock.getElapsedTime();
+  const pos=confetti.geometry.attributes.position.array;
+  for(let i=0;i<600;i++){ pos[i*3]=rand(-2,2); pos[i*3+1]=8; pos[i*3+2]=rand(-2,2); }
+  confetti.geometry.attributes.position.needsUpdate=true;
+  balloons.forEach(b=>{ b.visible=true; b.position.y=-20; });
+  fwName.userData.active=true; fwName.userData.t=clock.getElapsedTime();
+  const fpos=fwName.geometry.attributes.position.array;
+  for(let i=0;i<NAME_N;i++){ fpos[i*3]=rand(-4,4); fpos[i*3+1]=rand(2,10); fpos[i*3+2]=rand(-4,4); }
+  fwName.geometry.attributes.position.needsUpdate=true;
+  AudioSys.chime();
+}
+// cake buttons (reset helper for testing)
+const cakeBtns=document.getElementById('cakeBtns');
+const relightBtn=document.createElement('button'); relightBtn.className='glass-btn'; relightBtn.textContent='Relight candles 🔥';
+relightBtn.addEventListener('click',()=>{ candles.forEach(c=>{c.lit=true; gsap.to(c.fmat.uniforms.uLife,{value:1,duration:0.4});}); candlesOut=0; cakeState.readyToCut=false; cakeState.cut=false; slice.visible=false; innerMsg.material.opacity=0; document.getElementById('cakeHint').textContent='Tap each candle to blow it out…'; });
+cakeBtns.appendChild(relightBtn);
+
+/* =======================================================================
+   WISH LANTERN
+   ======================================================================= */
+document.getElementById('wishBtn').addEventListener('click',()=>{
+  const val=document.getElementById('wishInput').value.trim();
+  AudioSys.unlock();
+  releaseLantern(); AudioSys.chime();
+  toast(val?`"${val}" — released to the sky 🏮`:"A quiet wish drifts upward 🏮");
+  document.getElementById('wishInput').value='';
+});
+
+/* =======================================================================
+   EASTER EGGS
+   ======================================================================= */
+let nameTapCount=0;
+function heartRain(){
+  for(let i=0;i<24;i++){
+    const h=document.createElement('div'); h.textContent='💙';
+    h.style.cssText=`position:fixed;z-index:30;left:${rand(0,100)}vw;top:-40px;font-size:${rand(16,34)}px;pointer-events:none;`;
+    document.body.appendChild(h);
+    gsap.to(h,{y:innerHeight+80,x:'+='+rand(-40,40),rotation:rand(-40,40),duration:rand(2.5,4.5),ease:'power1.in',onComplete:()=>h.remove()});
+  }
+}
+// draw-a-heart detection (very rough): pointer path forms two humps + point
+function detectHeart(path){
+  if(path.length<12) return false;
+  let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+  path.forEach(p=>{minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);});
+  const w=maxX-minX,h=maxY-minY; if(w<60||h<60) return false;
+  const start=path[0],end=path[path.length-1];
+  const closed=Math.hypot(start.x-end.x,start.y-end.y)<w*0.5;
+  // lowest point roughly centered
+  let low=path.reduce((a,b)=>b.y>a.y?b:a);
+  const centered=Math.abs(low.x-(minX+w/2))<w*0.3;
+  return closed && centered;
+}
+let heartMsgShown=false;
+function heartDrawnSecret(){
+  if(heartMsgShown) return; heartMsgShown=true;
+  showCard("You drew it.","Of course you found the heart hidden in the water. You always find the love in everything, Mubarra. That's your gift.","💙");
+  setTimeout(()=>{heartMsgShown=false;},8000);
+}
+
+/* =======================================================================
+   POINTER EVENTS wiring
+   ======================================================================= */
+let downPos=null, moved=false;
+function ptDown(x,y){
+  pointerActive=true; downPos={x,y}; moved=false; heartDrawPath=[{x,y}];
+  handleCakeSwipe(x,y,'start');
+}
+function ptMove(x,y){
+  lastPointer={x,y}; addTrail(x,y);
+  ndc(x,y);
+  if(pointerActive){ if(downPos && Math.hypot(x-downPos.x,y-downPos.y)>8) moved=true; heartDrawPath.push({x,y});
+    handleCakeSwipe(x,y,'move');
+    // jellyfish flee handled in animate via pointerWorld
+  }
+  // proximity glow handled in animate
+}
+function ptUp(x,y){
+  handleCakeSwipe(x,y,'end');
+  if(!moved && downPos){ onTap(x,y); }
+  else if(heartDrawPath.length>10 && detectHeart(heartDrawPath) && currentSection()>=2){ heartDrawnSecret(); }
+  pointerActive=false; downPos=null;
+}
+window.addEventListener('pointerdown',e=>{ ptDown(e.clientX,e.clientY); }, {passive:true});
+window.addEventListener('pointermove',e=>{ ptMove(e.clientX,e.clientY); }, {passive:true});
+window.addEventListener('pointerup',e=>{ ptUp(e.clientX,e.clientY); }, {passive:true});
+
+/* =======================================================================
+   GYRO parallax (with iOS permission via tap-start)
+   ======================================================================= */
+let gyro={x:0,y:0};
+function enableGyro(){
+  window.addEventListener('deviceorientation',e=>{
+    if(e.gamma!=null){ gyro.x=THREE.MathUtils.clamp(e.gamma/45,-1,1); gyro.y=THREE.MathUtils.clamp((e.beta-45)/45,-1,1); }
+  });
+}
+function requestGyro(){
+  if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function'){
+    DeviceOrientationEvent.requestPermission().then(r=>{ if(r==='granted') enableGyro(); }).catch(()=>{});
+  } else enableGyro();
+}
+
+/* =======================================================================
+   SCROLL DRIVE  (native scroll + lerp)  + rubber-band ends
+   ======================================================================= */
+function computeScroll(){
+  const sc=document.getElementById('scroller');
+  const max=sc.scrollHeight-innerHeight;
+  scrollT=max>0? THREE.MathUtils.clamp(window.scrollY/max,0,1):0;
+}
+window.addEventListener('scroll',computeScroll,{passive:true});
+computeScroll();
+
+// section reveal tracking
+let lastSection=-1;
+const sectionEls=[...document.querySelectorAll('.section')];
+function updateSectionUI(){
+  const sec=currentSection();
+  if(sec!==lastSection){
+    if(lastSection>=0) hideHeading(sectionEls[lastSection]);
+    revealHeading(sectionEls[sec]);
+    dots.forEach((d,i)=>d.classList.toggle('on',i===sec));
+    setActiveGroups(sec);
+    lastSection=sec;
+    // scroll hint fade after first move
+    if(sec>0) document.getElementById('scrollHint').style.opacity='0';
+  }
+}
+
+/* =======================================================================
+   PRELOADER FLOW
+   ======================================================================= */
+const pl=document.getElementById('preloader'), plFill=document.querySelector('#pl-name .fill'),
+      plPct=document.getElementById('pl-pct'), plBar=document.querySelector('#pl-bar i');
+let loadProg=0, revealed=false;
+function setProg(p){ p=Math.min(100,p); loadProg=p; plFill.style.width=p+'%'; plBar.style.width=p+'%'; plPct.textContent=Math.floor(p)+'%'; }
+function revealSite(){
+  if(revealed) return; revealed=true;
+  setProg(100);
+  gsap.to('#curtainTop',{y:'-100%',duration:1.1,ease:'power3.inOut'});
+  gsap.to('#curtainBot',{y:'100%',duration:1.1,ease:'power3.inOut'});
+  gsap.to(pl,{opacity:0,duration:0.6,onComplete:()=>{ pl.style.display='none'; }});
+  // show tap-start (audio+gyro unlock)
+  const ts=document.getElementById('tapStart'); ts.classList.remove('noshow');
+  const begin=()=>{
+    AudioSys.unlock(); requestGyro();
+    ts.classList.add('hide'); setTimeout(()=>ts.style.display='none',600);
+    ts.removeEventListener('click',begin);
+    revealHeading(sectionEls[0]); dots[0].classList.add('on'); lastSection=0;
+    setActiveGroups(0);
+  };
+  ts.addEventListener('click',begin);
+}
+// simulated asset progress + hard 5s timeout
+let plStart=performance.now();
+function pumpLoader(){
+  const elapsed=performance.now()-plStart;
+  const target=Math.min(96, elapsed/2200*100);
+  setProg(loadProg+(target-loadProg)*0.1);
+  if(elapsed>1600 && sceneReady){ revealSite(); return; }
+  if(elapsed>5000){ revealSite(); return; } // hard timeout
+  requestAnimationFrame(pumpLoader);
+}
+let sceneReady=false;
+
+/* =======================================================================
+   ANIMATE LOOP
+   ======================================================================= */
+let fpsSamples=[], lastQ=performance.now();
+function checkPerf(dt){
+  fpsSamples.push(1/dt); if(fpsSamples.length>60) fpsSamples.shift();
+  if(performance.now()-lastQ>2500 && fpsSamples.length>30){
+    const avg=fpsSamples.reduce((a,b)=>a+b,0)/fpsSamples.length;
+    if(avg<45 && QUALITY>0){ QUALITY--; applyQuality(); }
+    lastQ=performance.now();
+  }
+}
+function applyQuality(){
+  if(bloomPass) bloomPass.strength=tierCount(0.3,0.4,0.55);
+  if(finalPass) finalPass.uniforms.uGrain.value = QUALITY===0?0.03:0.06;
+  renderer.setPixelRatio(Math.min(DPR, QUALITY===0?1.0:1.5));
+}
+
+const tmpV=new THREE.Vector3(), tmpV2=new THREE.Vector3();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05), t=clock.getElapsedTime();
+  checkPerf(dt);
+
+  // smooth scroll lerp
+  scrollLerp += (scrollT-scrollLerp)*0.06;
+  updateSectionUI();
+
+  // camera along spline + banking + breathing
+  const st=THREE.MathUtils.clamp(scrollLerp,0,1);
+  camPath.getPointAt(st, tmpV);
+  const breathe=Math.sin(t*0.4)*0.8;
+  tmpV.x += Math.sin(t*0.25)*1.2 + gyro.x*3;
+  tmpV.y += breathe + gyro.y*2;
+  camera.position.lerp(tmpV, 0.08);
+  lookPath.getPointAt(st, tmpV2);
+  tmpV2.x += gyro.x*2;
+  camera.lookAt(tmpV2);
+  // banking
+  const bankTarget = Math.sin(t*0.3)*0.04 + gyro.x*0.08;
+  camera.rotation.z += (bankTarget - camera.rotation.z)*0.05;
+
+  // update common shader uniforms
+  ambient.userData.mat.uniforms.uTime.value=t;
+  namePts.userData.mat.uniforms.uTime.value=t;
+
+  // name assembly based on scroll (sec 0)
+  const asmTarget = scrollLerp<0.06?1:0;
+  namePts.userData.assemble += (asmTarget-namePts.userData.assemble)*0.05;
+  {
+    const pos=namePts.geometry.attributes.position.array; const tg=namePts.userData.targets;
+    const home=namePts.userData.homePos; const a=namePts.userData.assemble;
+    for(let i=0;i<NAME_N;i++){
+      const T=tg[i];
+      pos[i*3]  += ((T.x*a + home[i*3]*(1-a)) - pos[i*3])*0.08;
+      pos[i*3+1]+= ((T.y*a + home[i*3+1]*(1-a)) - pos[i*3+1])*0.08;
+      pos[i*3+2]+= ((T.z*a + home[i*3+2]*(1-a)) - pos[i*3+2])*0.08;
+    }
+    namePts.geometry.attributes.position.needsUpdate=true;
+  }
+
+  const camPos=camera.position;
+
+  // SEA
+  if(seaGroup.visible){
+    waterMat.uniforms.uTime.value=t; waterMat.uniforms.uCam.value.copy(camPos);
+    stars.userData.mat.uniforms.uTime.value=t;
+    shooters.forEach(s=>{
+      s.t+=dt;
+      if(s.t>s.dur+rand(2,6)){ resetShooter(s); }
+      const prog=s.t/s.dur;
+      if(prog>=0&&prog<=1){
+        s.line.material.opacity=Math.sin(prog*Math.PI);
+        for(let i=0;i<s.L;i++){
+          const tt=prog - i*0.02;
+          tmpV.copy(s.dir).multiplyScalar(tt).add(s.start);
+          s.arr[i*3]=tmpV.x; s.arr[i*3+1]=tmpV.y; s.arr[i*3+2]=tmpV.z;
+        }
+        s.line.geometry.attributes.position.needsUpdate=true;
+      } else s.line.material.opacity=0;
+    });
+  }
+
+  // WHALE
+  if(whaleGroup.visible){
+    whale.userData.mat.uniforms.uTime.value=t; baby.userData.mat.uniforms.uTime.value=t;
+    deepDust.userData.mat.uniforms.uTime.value=t; raysMat.uniforms.uTime.value=t;
+    whaleBubbles.userData.mat.uniforms.uTime.value=t;
+    // swim path
+    const wx=Math.sin(t*0.18)*22, wz=Math.cos(t*0.18)*10-6;
+    whale.position.set(wx,-4+Math.sin(t*0.5)*1.5,wz);
+    whale.rotation.y=Math.atan2(-Math.cos(t*0.18),Math.sin(t*0.18)*0)+t*0.0 - Math.PI/2 + Math.sin(t*0.18)*0;
+    whale.rotation.y = -Math.atan2(Math.cos(t*0.18)*0.18*10, Math.cos(t*0.18)*0.18*22)+Math.PI; // face travel
+    whale.rotation.y = t*0.18 + Math.PI/2;
+    whale.rotation.z=Math.sin(t*0.5)*0.08;
+    // spin response
+    if(whale.userData.spin>0){ whale.rotation.y += whale.userData.spin*Math.PI*2*dt*1.2; whale.userData.spin=Math.max(0,whale.userData.spin-dt); }
+    whale.userData.mat.uniforms.uPulse.value=whale.userData.sing;
+    whale.userData.sing=Math.max(0,whale.userData.sing-dt*0.5);
+    // baby follows
+    tmpV.set(wx-Math.sin(t*0.18)*10,-6+Math.sin(t*0.5+1)*1.5,wz-Math.cos(t*0.18)*6);
+    baby.position.lerp(tmpV,0.05); baby.rotation.y=whale.rotation.y; baby.rotation.z=Math.sin(t*0.6)*0.1;
+    // sound rings from whale head
+    soundRings.forEach(r=>{
+      r.t+=dt; if(r.t>2.4) r.t-=2.6;
+      const wp=new THREE.Vector3(9,0,0).applyMatrix4(whale.matrixWorld);
+      r.mesh.position.copy(wp); r.mesh.scale.setScalar(1+r.t*6);
+      r.mesh.material.opacity=Math.max(0,(0.5-r.t*0.2))*whale.userData.mat.uniforms.uPulse.value;
+      r.mesh.lookAt(camPos);
+    });
+    // spiral bubbles rising
+    if(t-whaleBubbleActive<4){
+      const pos=whaleBubbles.geometry.attributes.position.array; const age=t-whaleBubbleActive;
+      for(let i=0;i<300;i++){
+        const ang=i*0.3+age*2; const rad=1+i*0.02;
+        pos[i*3]   += ( Math.cos(ang)*rad - pos[i*3])*0.02 + Math.cos(ang)*0.02;
+        pos[i*3+1] += 0.12;
+        pos[i*3+2] += ( Math.sin(ang)*rad - pos[i*3+2])*0.02;
+      }
+      whaleBubbles.geometry.attributes.position.needsUpdate=true;
+    }
+  }
+
+  // BUBBLES
+  if(bubbleGroup.visible){
+    heartBurst.userData.mat.uniforms.uTime.value=t;
+    bubbleObjs.forEach(b=>{
+      if(b.userData.popped) return;
+      b.userData.mat.uniforms.uTime.value=t;
+      b.position.y += b.userData.speed*dt;
+      b.position.x += Math.sin(t+b.userData.phase)*0.01;
+      if(b.position.y>26){ b.position.y=-30; }
+      // proximity glow
+      b.updateMatrixWorld(); tmpV.setFromMatrixPosition(b.matrixWorld).project(camera);
+      const sx=(tmpV.x*0.5+0.5)*innerWidth, sy=(-tmpV.y*0.5+0.5)*innerHeight;
+      const near=Math.hypot(sx-lastPointer.x,sy-lastPointer.y)<120?1:0;
+      b.userData.glow += (near-b.userData.glow)*0.1;
+      b.userData.mat.uniforms.uGlow.value=0.2+b.userData.glow*0.8;
+    });
+    if(t-heartBurstActive<3){
+      const pos=heartBurst.geometry.attributes.position.array; const age=t-heartBurstActive;
+      for(let i=0;i<600;i++){
+        const ang=i*0.12, r=age*8*(0.5+((i%10)/10));
+        // heart parametric
+        const hx=16*Math.pow(Math.sin(ang),3)*0.12*r*0.3;
+        const hy=(13*Math.cos(ang)-5*Math.cos(2*ang)-2*Math.cos(3*ang)-Math.cos(4*ang))*0.12*r*0.3;
+        pos[i*3]  += (heartBurstPos.x+hx - pos[i*3])*0.06;
+        pos[i*3+1]+= (heartBurstPos.y+hy+age*2 - pos[i*3+1])*0.06;
+        pos[i*3+2]+= (heartBurstPos.z - pos[i*3+2])*0.06;
+      }
+      heartBurst.geometry.attributes.position.needsUpdate=true;
+    }
+  }
+
+  // JELLYFISH
+  if(jellyGroup.visible){
+    jellies.forEach(j=>{
+      j.userData.mat.uniforms.uTime.value=t;
+      // idle bob
+      j.position.y=j.userData.home.y+Math.sin(t*0.6+j.userData.phase)*2;
+      j.position.x += j.userData.vel.x; j.position.z += j.userData.vel.z;
+      j.userData.vel.multiplyScalar(0.92);
+      // flee from pointer
+      j.updateMatrixWorld(); tmpV.setFromMatrixPosition(j.matrixWorld).project(camera);
+      const sx=(tmpV.x*0.5+0.5)*innerWidth, sy=(-tmpV.y*0.5+0.5)*innerHeight;
+      const dist=Math.hypot(sx-lastPointer.x,sy-lastPointer.y);
+      const glowN=dist<160?1:0; j.userData.mat.uniforms.uGlow.value += ((0.2+glowN*0.7)-j.userData.mat.uniforms.uGlow.value)*0.1;
+      if(dist<140 && pointerActive){
+        const push=(140-dist)/140*0.4;
+        j.userData.vel.x += (sx<lastPointer.x?-1:1)* -Math.sign(sx-lastPointer.x)*0; // compute in world
+        // world push away from pointer world
+        ndc(lastPointer.x,lastPointer.y); const pw=worldOnPlane(j.position.y);
+        if(pw){ tmpV2.subVectors(j.position,pw).setY(0).normalize().multiplyScalar(push); j.userData.vel.add(tmpV2); }
+      }
+      // drift home
+      j.position.x += (j.userData.home.x-j.position.x)*0.005;
+      j.position.z += (j.userData.home.z-j.position.z)*0.005;
+    });
+  }
+
+  // PEARLS
+  if(pearlGroup.visible){
+    seabed.userData.mat.uniforms.uTime.value=t;
+    pearls.forEach(p=>{
+      p.position.y=p.userData.baseY+Math.sin(t*0.8+p.userData.idx)*0.4;
+      p.rotation.y+=dt*0.3;
+      p.updateMatrixWorld(); tmpV.setFromMatrixPosition(p.matrixWorld).project(camera);
+      const sx=(tmpV.x*0.5+0.5)*innerWidth, sy=(-tmpV.y*0.5+0.5)*innerHeight;
+      const near=Math.hypot(sx-lastPointer.x,sy-lastPointer.y)<120?1:0;
+      p.userData.glow += (near-p.userData.glow)*0.1;
+      const e=p.userData.opened?0.5:0.15+p.userData.glow*0.8;
+      p.userData.mat.emissive.setRGB(0.04+e*0.0,0.35*e+0.1,0.42*e+0.1);
+    });
+  }
+
+  // CAKE
+  if(cakeGroup.visible){
+    cakeState.orbit += dt*0.2;
+    flameMat_list.forEach(f=>f.uniforms.uTime.value=t);
+    frostingTrail.userData.mat.uniforms.uTime.value=t;
+    confetti.userData.mat.uniforms.uTime.value=t;
+    fwName.userData.mat.uniforms.uTime.value=t;
+    // candle proximity glow (subtle scale)
+    candles.forEach(c=>{ if(c.lit){ c.flame.lookAt(camPos); c.flame.scale.setScalar(1+Math.sin(t*10+c.ang)*0.1);} });
+    // smoke
+    for(let i=smokeWisps.length-1;i>=0;i--){ const w=smokeWisps[i]; w.t+=dt; if(w.t>1.5) smokeWisps.splice(i,1); }
+    // confetti fall
+    if(t-confettiActive<5){
+      const pos=confetti.geometry.attributes.position.array;
+      for(let i=0;i<600;i++){ pos[i*3+1]-=dt*(3+((i%10))); pos[i*3]+=Math.sin(t*2+i)*0.03; }
+      confetti.geometry.attributes.position.needsUpdate=true;
+    }
+    balloons.forEach(b=>{ if(b.visible){ b.position.y+=b.userData.speed*dt; b.position.x+=Math.sin(t+b.userData.sway)*0.02; if(b.position.y>30) b.position.y=-20; }});
+    // firework name assemble
+    if(fwName.userData.active){
+      const pos=fwName.geometry.attributes.position.array; const tg=fwName.userData.targets;
+      for(let i=0;i<NAME_N;i++){ pos[i*3]+=(tg[i].x-pos[i*3])*0.05; pos[i*3+1]+=(tg[i].y-pos[i*3+1])*0.05; pos[i*3+2]+=(tg[i].z-pos[i*3+2])*0.05; }
+      fwName.geometry.attributes.position.needsUpdate=true;
+    }
+  }
+
+  // LANTERNS
+  if(lanternGroup.visible){
+    lanternWater.material.uniforms.uTime.value=t; lanternWater.material.uniforms.uCam.value.copy(camPos);
+    lanternStars.userData.mat.uniforms.uTime.value=t;
+    lanterns.forEach(o=>{
+      if(o.userData.halo){ // lantern
+        o.userData.halo.userData.mat.uniforms.uTime.value=t;
+        o.position.y+=o.userData.speed*dt; o.position.x+=Math.sin(t+o.userData.sway)*0.02;
+        if(o.position.y>60) o.position.y=-14;
+      } else if(o.userData.mat){ // whale surfacing
+        o.userData.mat.uniforms.uTime.value=t;
+        if(o.userData.rise<1){ o.userData.rise+=dt*0.1; o.position.y=-30+o.userData.rise*16; }
+        o.rotation.z=Math.sin(t*0.5)*0.1;
+      }
+    });
+  }
+
+  // FINALE
+  if(finaleGroup.visible){
+    converge.userData.mat.uniforms.uTime.value=t;
+    finaleWater.material.uniforms.uTime.value=t; finaleWater.material.uniforms.uCam.value.copy(camPos);
+    crystalMat.uniforms.uTime.value=t;
+    const convTarget = scrollLerp>0.9?1:0;
+    converge.userData.conv += (convTarget-converge.userData.conv)*0.02;
+    const cv=converge.userData.conv;
+    // form heart shell target
+    const pos=converge.geometry.attributes.position.array;
+    for(let i=0;i<pos.length/3;i++){
+      const ang=i*0.1, rr=6+((i%20)/20)*2;
+      const hx=16*Math.pow(Math.sin(ang),3)*0.28;
+      const hy=(13*Math.cos(ang)-5*Math.cos(2*ang)-2*Math.cos(3*ang)-Math.cos(4*ang))*0.28+2;
+      const tx=hx, ty=hy, tz=Math.sin(i)*3;
+      pos[i*3]   += ((tx*cv + pos[i*3]*(1-cv*0.02)) - pos[i*3])*0.02*cv + (1-cv)*Math.sin(t*0.5+i)*0.02;
+      pos[i*3+1] += ((ty*cv + pos[i*3+1]*(1-cv*0.02)) - pos[i*3+1])*0.02*cv;
+      pos[i*3+2] += ((tz*cv + pos[i*3+2]*(1-cv*0.02)) - pos[i*3+2])*0.02*cv;
+    }
+    converge.geometry.attributes.position.needsUpdate=true;
+    // heart appears
+    const scaleT=THREE.MathUtils.clamp((scrollLerp-0.93)/0.05,0,1);
+    const beat=Math.abs(Math.sin(t*2.0)); crystalMat.uniforms.uBeat.value=beat;
+    crystalHeart.scale.setScalar(0.01 + scaleT*(1.4+beat*0.15));
+    crystalHeart.rotation.y=t*0.3;
+    if(scaleT>0.9 && !letterShown) showLetter();
+    if(scaleT>0.9) crystalHeart.position.y=Math.sin(t*0.5)*0.5;
+    // fireworks
+    fireworks.forEach(fw=>{
+      fw.t+=dt;
+      if(fw.t>4 && scaleT>0.5){ launchFirework(fw,t); }
+      if(fw.t<3){
+        const pos=fw.pts.geometry.attributes.position.array;
+        for(let i=0;i<180;i++){ pos[i*3]+=fw.vel[i].x*dt*4; pos[i*3+1]+=fw.vel[i].y*dt*4-fw.t*dt*3; pos[i*3+2]+=fw.vel[i].z*dt*4; }
+        fw.pts.geometry.attributes.position.needsUpdate=true;
+        fw.pts.material.opacity=Math.max(0,1-fw.t/3);
+        fw.pts.userData.mat.uniforms.uTime.value=t;
+      }
+    });
+    // breaching whales
+    [breachW1,breachW2].forEach((w,i)=>{
+      w.userData.mat.uniforms.uTime.value=t;
+      const ph=t*0.5+i*3; const breach=Math.max(0,Math.sin(ph));
+      w.position.y=-30+breach*breach*40; w.rotation.z=0.6-breach*0.9; w.rotation.y=i*Math.PI+t*0.1;
+    });
+  }
+
+  // pump water uniform for any visible water
+  drawTrail();
+
+  // render
+  if(composer) composer.render(); else renderer.render(scene,camera);
+  if(!sceneReady){ sceneReady=true; }
+}
+
+function launchFirework(fw,t){
+  fw.t=0; fw.origin.set(rand(-30,30),rand(15,35),rand(-30,-10));
+  fw.vel=[];
+  const pos=fw.pts.geometry.attributes.position.array;
+  for(let i=0;i<180;i++){
+    const th=Math.acos(2*Math.random()-1), ph=Math.random()*6.28, sp=rand(2,6);
+    fw.vel.push(new THREE.Vector3(Math.sin(th)*Math.cos(ph)*sp, Math.cos(th)*sp, Math.sin(th)*Math.sin(ph)*sp));
+    pos[i*3]=fw.origin.x; pos[i*3+1]=fw.origin.y; pos[i*3+2]=fw.origin.z;
+  }
+  fw.pts.geometry.attributes.position.needsUpdate=true; fw.pts.material.opacity=1;
+  if(AudioSys.ready) AudioSys.chime();
+}
+
+/* =======================================================================
+   LOVE LETTER
+   ======================================================================= */
+let letterShown=false;
+const LETTER=[
+  "Mubarra,",
+  "I have watched a whole ocean try, tonight, to say what I feel —",
+  "and even light and water and every singing whale fall short.",
+  "You are the calm I run to and the wonder I never get used to.",
+  "You made a home out of me when I was only scattered pieces.",
+  "Every good thing in my life has your fingerprints somewhere on it.",
+  "So I gave the sea your name, and it glowed.",
+  "Grow older beside me — slowly, stubbornly, gladly.",
+  "I will love you past the last star's reflection on the water."
+];
+function showLetter(){
+  if(letterShown) return; letterShown=true;
+  const box=document.getElementById('letter'); box.style.display='flex';
+  LETTER.forEach((line,i)=>{
+    const d=document.createElement('div'); d.className='line'; d.textContent=line; box.appendChild(d);
+    gsap.to(d,{opacity:1,y:0,filter:'blur(0px)',duration:1.2,delay:1+i*1.1,ease:'power2.out'});
+  });
+  const sign=document.createElement('div'); sign.className='sign'; sign.textContent='Happy Birthday, my love 💙'; box.appendChild(sign);
+  gsap.to(sign,{opacity:1,y:0,duration:1.4,delay:1+LETTER.length*1.1+0.5});
+  // hold-heart easter egg
+  enableHoldHeart();
+}
+let holdTimer2=null, bonusShown=false;
+function enableHoldHeart(){
+  const box=document.getElementById('letter');
+  const startHold=()=>{ holdTimer2=setTimeout(()=>{ if(bonusShown) return; bonusShown=true;
+    const d=document.createElement('div'); d.className='line'; d.style.marginTop='20px';
+    d.textContent='(P.S. — I would choose you again in every ocean, in every life.)';
+    box.appendChild(d); gsap.to(d,{opacity:1,y:0,filter:'blur(0px)',duration:1.4});
+    heartRain(); if(AudioSys.ready) AudioSys.whaleSong();
+  },2000); };
+  const endHold=()=>clearTimeout(holdTimer2);
+  window.addEventListener('pointerdown',()=>{ if(currentSection()===9) startHold(); });
+  window.addEventListener('pointerup',endHold);
+}
+
+/* =======================================================================
+   RESIZE
+   ======================================================================= */
+function onResize(){
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  if(composer) composer.setSize(innerWidth,innerHeight);
+  if(bloomPass) bloomPass.setSize(innerWidth,innerHeight);
+  resizeTrail();
+  computeScroll();
+}
+window.addEventListener('resize',onResize);
+
+/* =======================================================================
+   BOOT
+   ======================================================================= */
+try{
+  buildComposer(); applyQuality();
+}catch(e){ showErr('composer: '+e.message); }
+setActiveGroups(0);
+animate();
+pumpLoader();
+</script>
+</body>
+</html>
